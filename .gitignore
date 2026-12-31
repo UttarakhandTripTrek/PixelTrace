@@ -1,0 +1,12 @@
+.DS_Store
+__pycache__/
+*.egg-info/
+.venv/
+.models/
+.photosakshi/
+.pixeltrace/
+build/
+dist/
+catalog.db
+catalog.db-*
+.pixeltrace-models/

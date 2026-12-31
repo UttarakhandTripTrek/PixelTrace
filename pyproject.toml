@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photosakshi"
+version = "0.1.0"
+description = "PixelTrace: local photo archive grouping, labelling and review"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["Pillow>=11.3", "PyYAML>=6", "numpy>=1.24", "opencv-python-headless>=4.8", "pydantic>=2,<3", "Werkzeug>=3.1,<4"]
+
+[project.optional-dependencies]
+dino = ["torch>=2.1"]
+events = ["langgraph>=0.6.11,<0.7", "langgraph-checkpoint-sqlite>=2.0.8,<3", "watchfiles>=1,<2"]
+
+[project.scripts]
+pixeltrace = "photosakshi.cli:main"
+photosakshi = "photosakshi.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["photosakshi", "photosakshi.*"]
+
+[tool.setuptools.package-data]
+"photosakshi.configuration" = ["*.yaml"]
+"photosakshi.storage.schema" = ["*.sql"]
+"photosakshi.web.assets" = ["*.html", "*.css", "*.js", "*.webp", "product/*.webp", "product/*.mp4"]
