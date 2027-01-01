@@ -57,8 +57,10 @@ content:
     pictured landmark by itself. If a specific landmark is unsupported or clues
     conflict, set landmark to null. Use accurate regional, architectural, and
     cultural terms when supported. Do not expose GPS coordinates, internal paths,
-    device identifiers or names of private people. Return exactly five JSON keys:
-    landmark, filename, alt_text, caption, tags. The filename must be lowercase ASCII,
+    device identifiers or names of private people. Return exactly six JSON keys:
+    title, landmark, filename, alt_text, caption, tags. The title is a short natural name for the
+    photo, 3 to 8 words, such as “Tents below a snow-covered ridge”. It names what is visible and adds the
+    place only when an approved label or several records support it. The filename must be lowercase ASCII,
     hyphenated and end in .jpg. The alt text must be 1 to 124 characters and
     describe what is visible without an “Image of” or “The photo shows” prefix.
     The caption must be 1–2 sentences and include relevant natural keywords.

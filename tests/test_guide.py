@@ -15,7 +15,11 @@ from PIL import Image
 from pixeltrace.agents.inventory.inputs import uploads_prefix
 from pixeltrace.reporting.exporting import export_records, render_sizes
 from pixeltrace.storage.catalog import access
+from pixeltrace.storage.content import save_description, save_seo
 from pixeltrace.storage.library import review_totals
+from pixeltrace.storage.merged import merged_details
+from pixeltrace.storage.review_tags import save_photo_tags
+from pixeltrace.web.agents import agent_results
 from pixeltrace.web.guide import approve, confirm, confirm_page, explain, reopen, settle_similar, sort_page, unapprove
 
 
@@ -118,12 +122,38 @@ class GuideTests(unittest.TestCase):
             approve(db, {"items": [{"group_id": group["id"], "signature": group["signature"], "path": "IMG_2041.jpg"}]})
             item = confirm_page(db, {})["groups"][0]
             confirm(db, {"action": "confirm", "trek": "kedarkantha", "items": [
-                {"group_id": item["id"], "version": item["version"], "texts": {"caption": "Evening at camp"}}]})
+                {"group_id": item["id"], "version": item["version"], "texts": {"caption": "Evening at camp"},
+                 "tags": ["Camp", "tents", "camp"]}]})
             records = export_records(db)
+            self.assertEqual(agent_results(db)["summary"],
+                             {"files": 2, "left": 0, "photos": 1, "sizes": 1, "exact": 0, "crops": 0, "joined": 0})
         self.assertEqual((records[0]["caption"], records[0]["camera"]), ("Evening at camp", "NIKON D90"))
+        self.assertEqual(records[0]["tags"], ["camp", "tents"])
         rows = list(csv.DictReader(render_sizes(records).splitlines()))
         self.assertEqual([(row["file"], row["caption"], row["alt_text"]) for row in rows], [
             (name, "Evening at camp", "Tents on the Kedarkantha trek") for name in ("IMG_2041.jpg", copy)])
+
+    def test_ai_drafts_offer_a_name_and_tags(self):
+        self.photo(0, "IMG_2041")
+        self.photo(2, "kedarkantha-camp")
+        self.command("scan", "--media", self.media)
+        self.command("group")
+        with access(self.db) as db:
+            files = db.execute("SELECT * FROM files ORDER BY path").fetchall()
+        for file, draft in zip(files, ({"title": "Tents at dusk", "filename": "tents.jpg"}, {"title": "Snowy ridge", "filename": "ridge.jpg"})):
+            save_description(self.db, file["sha256"], "one", "vision", "Tents.")
+            save_seo(self.db, file, "one", {"revision": "one"}, "writer",
+                     {**draft, "alt_text": "Tents", "caption": "Tents.", "tags": ["dusk", "tents"]})
+        with access(self.db) as db, db:
+            camera, named = (merged_details(db, row) for row in db.execute(
+                "SELECT * FROM photo_groups WHERE active ORDER BY original_file"))
+            self.assertEqual((camera["details"]["title"]["value"], camera["details"]["title"]["draft"]), ("Tents at dusk", True))
+            self.assertEqual((named["details"]["title"]["value"], named["drafts"]["title"]), ("kedarkantha camp", "Snowy ridge"))
+            self.assertEqual(camera["tags"], ["dusk", "tents"])
+            # A removed tag does not come back from the draft.
+            group = db.execute("SELECT * FROM photo_groups WHERE active ORDER BY original_file").fetchone()
+            save_photo_tags(db, group, [])
+            self.assertEqual(merged_details(db, group)["tags"], [])
 
     def test_lookalikes_are_joined_or_kept_apart(self):
         for index, name in enumerate(("a", "b", "c", "d")):
@@ -287,7 +317,7 @@ class GuideTests(unittest.TestCase):
             self.assertEqual(sort_page(db, {})["counts"]["rejected"], 0)
             found = agent_results(db)
             self.assertEqual(list(found), ["scan", "wordpress", "group", "evidence", "label", "describe", "seo",
-                                           "add", "sort", "confirm", "export", "rejected"])
+                                           "summary", "add", "sort", "confirm", "export", "rejected"])
             self.assertEqual(len(found["sort"]["items"]), 2)
             self.assertEqual(found["group"]["facts"][:2], [["Files", 3], ["Real photos", 2]])
         self.assertEqual(sorted(path.name for path in self.media.iterdir()), before)

@@ -4,7 +4,7 @@ import json
 
 from ..storage.approvals import DECISION, TO_CONFIRM, sort_buckets
 from ..storage.catalog import require_scanned
-from ..storage.merged import camera, clean, location, taken_at
+from ..storage.merged import camera, clean, location, name_from_file, taken_at
 from ..storage.review import group_row
 
 SHOWN = 12
@@ -138,6 +138,31 @@ def your_photos(db):
             "rejected": photos(buckets["rejected"])}
 
 
+def summary(db):
+    """Where every file of the folder went, for the top of the main page."""
+    rows = db.execute("SELECT m.path,m.group_id,m.relation,m.match_method,f.sha256,g.original_file,o.sha256 AS main_sha "
+                      "FROM group_members m JOIN photo_groups g ON g.id=m.group_id AND g.active JOIN files f ON f.path=m.path "
+                      "JOIN files o ON o.path=g.original_file ORDER BY m.group_id,m.path!=g.original_file").fetchall()
+    counts = {"photos": 0, "sizes": 0, "exact": 0, "crops": 0, "joined": 0}
+    seen = set()
+    for row in rows:
+        known = (row["group_id"], row["sha256"]) in seen
+        seen.add((row["group_id"], row["sha256"]))
+        if row["path"] == row["original_file"]:
+            kind = "photos"
+        elif known or row["relation"] == "exact":
+            kind = "exact"
+        elif row["relation"] == "crop":
+            kind = "crops"
+        elif row["relation"] == "duplicate" and name_from_file(row["path"]) != name_from_file(row["original_file"]):
+            kind = "joined"
+        else:
+            kind = "sizes"
+        counts[kind] += 1
+    files = one(db, "SELECT count(*) FROM files JOIN latest_inventory USING(path)")
+    return {"files": files, "left": files - len(rows), **counts}
+
+
 AGENTS = {"scan": scanned, "wordpress": matched, "group": grouped, "evidence": evidence, "label": labelled,
           "describe": described, "seo": drafted}
 
@@ -145,4 +170,4 @@ AGENTS = {"scan": scanned, "wordpress": matched, "group": grouped, "evidence": e
 def agent_results(db):
     require_scanned(db)
     found = {name: dict(zip(("facts", "items"), read(db))) for name, read in AGENTS.items()}
-    return {**found, **{name: {"facts": [], "items": items} for name, items in your_photos(db).items()}}
+    return {**found, "summary": summary(db), **{name: {"facts": [], "items": items} for name, items in your_photos(db).items()}}

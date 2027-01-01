@@ -26,6 +26,7 @@ class SeoContextError(ValueError):
 class SeoMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    title: Optional[str] = Field(None, min_length=1, max_length=100)
     landmark: Optional[str] = Field(..., min_length=1, max_length=160)
     filename: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*\.jpg$", max_length=160)
     alt_text: str = Field(min_length=1, max_length=124)
@@ -42,11 +43,11 @@ class SeoMetadata(BaseModel):
     def parse_null_landmark(cls, value):
         return None if isinstance(value, str) and value.strip().casefold() == "null" else value
 
-    @field_validator("alt_text")
+    @field_validator("title", "alt_text")
     @classmethod
     def remove_generic_prefix(cls, value):
-        if re.match(r"^(?:an? |the )?(?:image|picture|photo|photograph) (?:of|shows)\b", value, re.I):
-            raise ValueError("Start alt text with the pictured subject.")
+        if value and re.match(r"^(?:an? |the )?(?:image|picture|photo|photograph) (?:of|shows)\b", value, re.I):
+            raise ValueError("Start with the pictured subject.")
         return value
 
     @field_validator("caption")
@@ -55,6 +56,14 @@ class SeoMetadata(BaseModel):
         if len(re.split(r"(?<=[.!?])\s+", value)) > 2:
             raise ValueError("Write a caption in at most two sentences.")
         return value
+
+
+def draft_schema():
+    """The model must always write a title. Drafts from earlier versions have none."""
+    schema = SeoMetadata.model_json_schema()
+    schema["properties"]["title"] = {"type": "string", "minLength": 1, "maxLength": 100}
+    schema["required"] = ["title", *schema["required"]]
+    return schema
 
 
 def qwen_chatml(client, model, messages, schema):
@@ -73,7 +82,7 @@ def qwen_chatml(client, model, messages, schema):
 
 
 def generate(client, model, prompt, source, prompt_format="chat", *, trek_names=()):
-    schema = SeoMetadata.model_json_schema()
+    schema = draft_schema()
     approved = source.get("approved_places", {})
     source_trek = source.get("source_url_trek_clue")
     reference_trek = approved.get("trek") or source_trek
@@ -94,7 +103,7 @@ def generate(client, model, prompt, source, prompt_format="chat", *, trek_names=
         if source_trek and landmark and normalize(landmark) == normalize(source_trek) and not approved.get("subject"):
             # A route name from a URL cannot by itself identify a pictured landmark.
             metadata["landmark"] = None
-        words = [metadata[key] for key in ("landmark", "filename", "alt_text", "caption") if metadata[key]]
+        words = [metadata[key] for key in ("title", "landmark", "filename", "alt_text", "caption") if metadata[key]]
         draft = f" {normalize(' '.join([*words, *metadata['tags']]))} "
         if not any(f" {name} " in draft for name in other_treks):
             return metadata
@@ -144,7 +153,7 @@ def refine(db, db_path, vision_model, settings, ollama, progress=None, *, handof
         raise ValueError("Choose a separate local text model for content.seo_model.")
     client = Ollama({**ollama, "max_output_tokens": settings["max_output_tokens"]})
     version = key(model_revision(client, model), settings["seo_prompt"], settings["seo_prompt_format"], client.settings,
-                  SeoMetadata.model_json_schema())
+                  draft_schema())
     places = place_map(db)
     trek_names = [place["name"] for place in places.values() if place["type"] == "trek"]
     for index, file in enumerate(ready_files(files, handoff, progress), 1):

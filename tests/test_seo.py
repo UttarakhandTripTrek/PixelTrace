@@ -9,6 +9,7 @@ from pixeltrace.agents.seo.worker import SeoMetadata, generate
 
 class SeoTests(unittest.TestCase):
     metadata = {
+        "title": "Stone temple with marigold garlands",
         "landmark": None,
         "filename": "stone-temple-in-uttarakhand.jpg",
         "alt_text": "Marigold garlands around a stone temple below a rocky mountain",

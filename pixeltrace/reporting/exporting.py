@@ -108,11 +108,11 @@ def render_rejected(rows):
 
 def render_sizes(records):
     """One line for every file, so that each size carries the details of its main photo."""
-    columns = ["file", "url", "width", "height", "main_file", "is_main", *DETAILS, *COLUMNS.values()]
+    columns = ["file", "url", "width", "height", "main_file", "is_main", *DETAILS, "tags", *COLUMNS.values()]
     return write_csv(columns, (
         {"file": size["path"], "url": size["url"], "width": size["width"], "height": size["height"],
          "main_file": record["original_file"], "is_main": size["path"] == record["original_file"],
-         **{field: record[field] for field in (*DETAILS, *COLUMNS.values())}}
+         "tags": ", ".join(record["tags"]), **{field: record[field] for field in (*DETAILS, *COLUMNS.values())}}
         for record in records for size in record["sizes"]))
 
 

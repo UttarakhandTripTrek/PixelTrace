@@ -159,6 +159,8 @@ function mountHome() {
   replayTimer = null;
   const root = element("div", "", "home");
   const next = element("section", "", "home-next");
+  const summary = element("section", "", "panel home-summary");
+  summary.hidden = true;
   const flow = element("div", "", "flow");
   flow.setAttribute("role", "group");
   flow.setAttribute("aria-label", "Live workflow");
@@ -186,8 +188,8 @@ function mountHome() {
   controls.append(scan, replay);
   const log = element("details", "", "panel library-panel home-log");
   log.append(element("summary", "Activity log"), element("ul", "", "activity-list"));
-  home = {root, next, flow, svg, nodes, panel, replay, log, reset: resetControls(pipelineState), lanes: null};
-  root.append(next, flow, controls, panel, log, home.reset);
+  home = {root, next, summary, flow, svg, nodes, panel, replay, log, reset: resetControls(pipelineState), lanes: null};
+  root.append(next, summary, flow, controls, panel, log, home.reset);
   workspace.replaceChildren(root);
   home.observer = new ResizeObserver(() => drawWires());
   home.observer.observe(flow);
@@ -236,6 +238,7 @@ function updateHome() {
     view.line.textContent = now.note || (now.item ? `${toolNames[now.tool] || "Now"} · ${fileTitle(now.item)}` : facts.join(" · ") || job);
   }
   updateNext(status);
+  updateSummary(status);
   updateAgentPanel(status);
   updateLog(status);
   if (!replayTimer) drawWires();
@@ -263,6 +266,32 @@ function updateNext(status) {
   text.append(element("h1", title), element("p", lead, status.error ? "pipeline-error" : "muted"));
   home.next.replaceChildren(text);
   if (ready) home.next.append(goTo(step, texts[step][1]));
+}
+
+/* Where every file of the folder went. */
+function updateSummary(status) {
+  const found = agentData.summary;
+  if (!found?.photos) return;
+  const files = Math.max(status.discovered || 0, found.files);
+  const rest = files - found.photos - found.sizes - found.exact - found.crops - found.joined;
+  const rows = [["photos", "Main photos", "One for each real photo"], ["sizes", "Other sizes", "Mostly made by your website"],
+    ["exact", "Exact copies", "The same file again"], ["crops", "Cropped versions", "A part of the main photo"],
+    ["joined", "Joined by you", "You said they are the same photo"], ["rest", "Not sorted", "Empty, damaged or new files"]]
+    .map(([key, name, note]) => ({key, name, note, count: key === "rest" ? rest : found[key]})).filter(row => row.count > 0);
+  const content = JSON.stringify([files, rows]);
+  if (home.summary.dataset.content === content) return;
+  home.summary.dataset.content = content;
+  home.summary.hidden = false;
+  const title = element("div", "", "home-summary-title");
+  title.append(element("h2", `${amount(files, "file")} ${files === 1 ? "is" : "are"} really ${amount(found.photos, "photo")}`),
+    element("p", "No file is deleted. Every file belongs to one of these:", "muted"));
+  const list = element("dl", "", "home-summary-list");
+  for (const row of rows) {
+    const entry = element("div", "", `is-${row.key}`);
+    entry.append(element("dt", row.name), element("dd", row.count.toLocaleString()), element("dd", row.note, "muted"));
+    list.append(entry);
+  }
+  home.summary.replaceChildren(title, list);
 }
 
 function shownAgent() {

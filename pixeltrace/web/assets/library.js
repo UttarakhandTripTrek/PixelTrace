@@ -265,7 +265,7 @@ function photoDetailEditor(target, group, data) {
   form.append(element("h2", "Scene and SEO details"));
   const fields = {};
   for (const [key, label, length, multiline] of [
-    ["description", "Scene description", 4000, true], ["landmark", "Landmark", 160],
+    ["description", "Scene description", 4000, true], ["title", "Name", 100], ["landmark", "Landmark", 160],
     ["filename", "SEO filename", 160], ["alt_text", "Alt text", 124],
     ["caption", "Caption", 600, true], ["tags", "SEO tags (comma separated)", 327],
   ]) {
@@ -292,7 +292,7 @@ function photoDetailEditor(target, group, data) {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const {description, ...draft} = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value.trim()]));
-    const seo = Object.values(draft).some(Boolean) ? {...draft, landmark: draft.landmark || null,
+    const seo = Object.values(draft).some(Boolean) ? {...draft, title: draft.title || null, landmark: draft.landmark || null,
       tags: draft.tags.split(",").map(tag => tag.trim()).filter(Boolean)} : null;
     save.disabled = true;
     try {

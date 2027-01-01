@@ -76,6 +76,29 @@ function goTo(view, label, primary = true) {
   return control;
 }
 
+/* A small picture that opens in full size. Upright photos keep their borders, the others fill the frame. */
+function shownPhoto(group, path, size = 640) {
+  const file = group.members.find(item => item.path === path);
+  const frame = element("div", "", `shown-photo${file && file.height > file.width ? " is-upright" : ""}`);
+  const open = button("Enlarge", () => enlarge(group, path));
+  open.className = "shown-photo-open";
+  open.setAttribute("aria-label", `Enlarge ${fileTitle(path)}`);
+  frame.append(picture(group, path, true, size), open);
+  return frame;
+}
+
+function enlarge(group, path) {
+  const dialog = element("dialog", "", "photo-dialog");
+  const close = button("Close", () => dialog.close(), true);
+  const footer = element("div", "", "guide-footer");
+  footer.append(close, element("span", fileTitle(path), "muted"));
+  dialog.append(picture(group, path, false, 1600), footer);
+  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 /* Progress shared by the steps */
 
 function workingStage(status) {
@@ -238,7 +261,6 @@ function sortSummary(page, waiting) {
   const text = element("div", "", "guide-summary-text");
   // Built from the facts of the archive, so it never needs a model.
   text.append(element("strong", `Your ${amount(page.files, "file")} ${page.files === 1 ? "is" : "are"} really ${amount(page.photos, "photo")}.`));
-  text.append(element("p", "For each photo I picked the largest real file and put the best name, website text and camera data from all its copies on it."));
   text.append(element("p", waiting ? `${amount(waiting, "photo")} still ${waiting === 1 ? "needs" : "need"} your approval. No file is deleted.`
     : "Everything is approved. No file is deleted.", "muted"));
   panel.append(icon("spark"), text);
@@ -269,13 +291,13 @@ function detailTable(group, labels = detailRows) {
   return table;
 }
 
-/* One main photo with everything gathered for it, and two clear answers: approve or reject. */
+/* One main photo with its most important details, and two clear answers: approve or reject. */
 function pickCard(group, bucket) {
   const settled = bucket === "done" || bucket === "rejected";
-  const node = element("article", "", "guide-pick");
+  const versus = Boolean(group.rival) && !settled;
+  const node = element("article", "", `guide-pick${versus ? " is-versus" : ""}`);
   const side = element("div", "", "guide-pick-side");
-  const heading = element("h2", group.details.title?.value || fileTitle(group.pick));
-  const size = element("p", "", "muted");
+  const size = element("p", "", "guide-pick-size muted");
   const result = {node, group, path: group.pick, controls: []};
   const answer = (label, kind, work) => {
     const control = button(label, work, kind === "primary");
@@ -287,63 +309,70 @@ function pickCard(group, bucket) {
     {items: [{group_id: group.id, signature: group.signature, path}]}, "Approved.");
   const member = path => group.members.find(item => item.path === path);
   const sizeOf = path => `${member(path).width} × ${member(path).height}`;
-  let left = element("div", "", "guide-big");
-  if (group.rival && !settled) {
-    left = element("div", "", "guide-versus");
+  const frame = element("div", "", versus ? "guide-versus" : "guide-pick-photo");
+  if (versus) {
     for (const [path, label] of [[group.pick, "My pick"], [group.rival, "The other one"]]) {
-      const choice = element("div", "", "guide-big");
-      choice.append(picture(group, path, true, 1100), element("p", `${label} · ${sizeOf(path)}`, "muted"),
+      const choice = element("div", "", "guide-version");
+      choice.append(shownPhoto(group, path, 800), element("p", `${label} · ${sizeOf(path)}`, "muted"),
         answer("Use this photo", "primary", () => approveWith(path)));
-      left.append(choice);
+      frame.append(choice);
     }
   }
-  const frame = left;
-  side.append(heading, size, element("p", group.check || group.reason, group.check ? "guide-check-first" : ""));
-  const controls = element("div", "", "guide-pick-actions");
-  side.append(controls, detailTable(group));
-  if (group.ai_description) {
-    const scene = element("p", "", "guide-ai");
-    scene.append(element("strong", "What the AI sees: "), group.ai_description);
-    side.append(scene);
-  }
+  const heading = element("h2", group.details.title?.value || fileTitle(group.pick));
+  heading.title = heading.textContent;
+  side.append(heading, size);
+  if (group.check) side.append(element("p", group.check, "guide-check-first"));
+  const words = group.details.alt_text?.value || group.details.caption?.value || group.ai_description;
+  if (words) side.append(element("p", words, "guide-pick-words"));
+  const missing = {title: "name", alt_text: "alt text", caption: "caption"};
+  if (group.missing.length) side.append(element("p", `No ${group.missing.map(field => missing[field]).join(", ")} yet`, "guide-missing"));
   const marks = [];
-  if (group.members.length > 1) {
-    const copies = element("details", "", "guide-minor");
+  const more = element("details", "", "guide-minor");
+  more.append(element("summary", group.members.length > 1 ? `Details and ${amount(group.members.length - 1, "copy", "copies")}` : "Details"));
+  more.addEventListener("toggle", () => {
+    if (!more.open || more.childElementCount > 1) return;
+    more.append(element("p", group.reason, "muted"), detailTable(group));
+    if (group.ai_description && group.ai_description !== group.details.description?.value) {
+      const scene = element("p", "", "guide-ai");
+      scene.append(element("strong", "What the AI sees: "), group.ai_description);
+      more.append(scene);
+    }
+    if (group.members.length === 1) return;
     const grid = element("div", "", "guide-choices");
-    copies.append(element("summary", `${group.others}${settled ? "" : " Open to pick another main photo."}`), grid);
-    copies.addEventListener("toggle", () => {
-      if (!copies.open || grid.childElementCount) return;
-      for (const item of group.members) {
-        const pick = button("", () => { result.path = item.path; sortTouched = true; update(); });
-        pick.className = "guide-choice";
-        const text = element("span", "", "guide-choice-text");
-        text.append(element("strong", `${item.width} × ${item.height}`), element("small", copyKinds[item.kind]));
-        pick.title = item.path;
-        pick.append(picture(group, item.path, true, 260), text);
-        pick.disabled = settled;
-        grid.append(pick);
-        marks.push([item, pick]);
-      }
-      update();
-    });
-    side.append(copies);
-  }
+    for (const item of group.members) {
+      const pick = button("", () => { result.path = item.path; sortTouched = true; update(); });
+      pick.className = "guide-choice";
+      const text = element("span", "", "guide-choice-text");
+      text.append(element("strong", `${item.width} × ${item.height}`), element("small", copyKinds[item.kind]));
+      pick.title = item.path;
+      pick.append(picture(group, item.path, true, 260), text);
+      pick.disabled = settled;
+      grid.append(pick);
+      marks.push([item, pick]);
+    }
+    more.append(element("p", `${group.others}${settled ? "" : " Choose another main photo here."}`, "muted"), grid);
+    update();
+  });
+  const controls = element("div", "", "guide-pick-actions");
   if (bucket === "done") {
     controls.append(answer("Open again", "", () => settleCard(result, "/api/guide/unapprove", {signatures: [group.signature]}, "Opened again.")));
   } else if (bucket === "rejected") {
     controls.append(answer("Bring back", "primary", () => settleCard(result, "/api/guide/unreject", {rejected: [group.id]}, "Brought back.")));
   } else {
-    if (!group.rival) controls.append(answer("Approve", "primary", () => approveWith(result.path)));
+    if (!versus) controls.append(answer("Approve", "primary", () => approveWith(result.path)));
     controls.append(answer("Reject", "danger", () => rejectCard(result)));
-    if (group.members.length === 2 && !group.grouping_ready) controls.append(answer("These are different photos", "", () =>
+    if (group.members.length === 2 && !group.grouping_ready) controls.append(answer("Different photos", "", () =>
       settleCard(result, "/api/group/change", {group_id: group.id, signature: group.signature, action: "separate",
         path: group.members.find(item => item.path !== group.original_file).path}, "Kept as two separate photos.")));
   }
+  side.append(controls, more);
   function update() {
-    size.textContent = `${fileTitle(result.path)} · ${sizeOf(result.path)}`;
-    if (!frame.classList.contains("guide-versus") && frame.dataset.path !== result.path) {
+    size.textContent = [sizeOf(result.path), group.members.length > 1 && amount(group.members.length, "file"),
+      group.details.taken?.value.slice(0, 10), group.details.camera?.value].filter(Boolean).join(" · ");
+    size.title = result.path;
+    if (!versus && frame.dataset.path !== result.path) {
       frame.dataset.path = result.path;
-      frame.replaceChildren(picture(group, result.path, true, 1100));
+      frame.replaceChildren(shownPhoto(group, result.path));
     }
     for (const [item, pick] of marks) pick.setAttribute("aria-pressed", String(item.path === result.path));
   }
@@ -449,62 +478,58 @@ function similarCard(found) {
   const pair = found.groups.length === 2;
   const chosen = new Set(pair ? found.groups.map(group => group.id) : []);
   let best = found.best;
-  const frame = element("div", "", "guide-big");
-  const main = element("p", "", "guide-similar-main");
-  const choices = element("div", "", "guide-choices guide-similar");
+  const main = element("p", "", "muted");
+  const choices = element("div", "", "guide-similar");
   const marks = found.groups.map(group => {
     const item = element("div", "", "guide-same");
+    const file = group.members.find(member => member.path === group.original_file);
+    const mark = element("span", "", "guide-choice-mark");
+    const photo = shownPhoto(group, file.path, 800);
+    photo.append(mark);
+    const text = element("div", "", "guide-choice-text");
+    text.append(element("strong", group.details.title?.value || fileTitle(file.path)),
+      element("small", `${fileTitle(file.path)} · ${file.width} × ${file.height} · ${amount(group.members.length, "file")}`));
     const pick = button("", () => {
       sortTouched = true;
-      if (pair) return;
       if (chosen.has(group.id)) chosen.delete(group.id);
       else chosen.add(group.id);
       if (!chosen.has(best)) best = [found.best, ...chosen].find(id => chosen.has(id));
       update();
     });
-    pick.className = "guide-choice";
-    const mark = element("span", "", "guide-choice-mark");
-    const text = element("span", "", "guide-choice-text");
-    const file = group.members.find(member => member.path === group.original_file);
-    text.append(element("strong", group.details.title?.value || fileTitle(file.path)),
-      element("small", `${fileTitle(file.path)} · ${file.width} × ${file.height} · ${amount(group.members.length, "file")}`));
-    pick.append(picture(group, file.path, true, 480), text, mark);
-    const use = button("Use as main photo", () => { sortTouched = true; best = group.id; chosen.add(best); update(); });
+    pick.hidden = pair;
+    const use = button("Make main photo", () => { sortTouched = true; best = group.id; chosen.add(best); update(); });
     const reject = button("Reject", () => sendSort([reject], "/api/guide/reject",
       {items: [{group_id: group.id, signature: group.signature}]}, "Rejected. It is on the delete list."));
     reject.classList.add("danger");
-    item.append(pick, use, reject);
+    const actions = element("div", "", "guide-pick-actions");
+    actions.append(pick, use, reject);
+    item.append(photo, text, actions);
     choices.append(item);
-    return {group, pick, mark, use, file};
+    return {group, item, pick, mark, use, file};
   });
   const shown = Object.fromEntries(found.groups.map(group => [group.id, group.signature]));
   const join = button("", () => sendSort([join, apart], "/api/guide/similar", {groups: shown, join: [...chosen], best},
-    "Joined. Their details are combined under one main photo."), !pair);
+    "Joined. Their details are combined under one main photo."), true);
   const apart = button(pair ? "No, different photos" : "No, all different photos", () => sendSort([join, apart], "/api/guide/similar", {groups: shown, join: []},
     "Kept as separate photos."));
   function update() {
-    for (const {group, pick, mark, use, file} of marks) {
+    for (const {group, item, pick, mark, use, file} of marks) {
+      const on = chosen.has(group.id);
       const isMain = group.id === best && chosen.size > 1;
-      pick.setAttribute("aria-pressed", String(chosen.has(group.id)));
-      mark.textContent = isMain ? "Main photo" : chosen.has(group.id) && !pair ? "Same photo" : "";
-      use.hidden = isMain;
-      if (group.id === best && frame.dataset.path !== file.path) {
-        frame.dataset.path = file.path;
-        frame.replaceChildren(picture(group, file.path, true, 1100));
-      }
-      if (group.id === best) main.textContent = `Main photo: ${fileTitle(file.path)}, ${file.width} × ${file.height}, the largest I found. It takes over the names, text and camera data of the others.`;
-      if (group.id === best && best !== found.best) main.textContent = `Main photo: ${fileTitle(file.path)}, ${file.width} × ${file.height}, chosen by you.`;
+      item.classList.toggle("is-chosen", on && !pair);
+      pick.setAttribute("aria-pressed", String(on));
+      pick.textContent = on ? "Same photo ✓" : "Same photo";
+      mark.textContent = isMain ? (pair ? "Larger or better file" : "Main photo") : "";
+      use.hidden = isMain || !on;
+      if (isMain) main.textContent = `If you join them, ${fileTitle(file.path)} becomes the main photo and takes over the names, text and camera data of the others.`;
     }
+    if (chosen.size < 2) main.textContent = "Select every photo that shows exactly the same picture.";
     join.disabled = chosen.size < 2;
     join.textContent = chosen.size < 2 ? "Select the same photos" : pair ? "Yes, the same photo"
       : chosen.size === found.groups.length ? `Join all ${chosen.size}` : `Join the ${chosen.size} selected, keep the rest apart`;
   }
   update();
-  const left = element("div");
-  const right = element("div");
-  left.append(frame, main);
-  right.append(choices, guideFooter(join, apart));
-  card.append(left, right);
+  card.append(choices, main, guideFooter(join, apart));
   return card;
 }
 
@@ -581,20 +606,80 @@ function textField(group, field, label, change) {
   if (field !== "title") input.rows = 2;
   input.maxLength = {title: 160, alt_text: 300, caption: 1000}[field];
   input.value = found?.value || "";
-  input.placeholder = `No ${label.toLowerCase()} found`;
+  input.placeholder = aiWriting(group) ? "The local AI is still working on this photo" : `No ${label.toLowerCase()} found`;
   const source = element("small", "", "guide-source");
+  // What the AI would write, where another text is in use.
+  const idea = group.drafts[field];
+  const offer = element("button", "", "guide-offer");
+  offer.type = "button";
+  offer.append(icon("spark"), element("span", idea || ""), element("strong", "Use"));
+  offer.setAttribute("aria-label", `Use the AI ${label.toLowerCase()}: ${idea}`);
+  const set = value => { input.value = value; confirmTouched = true; update(); };
+  offer.addEventListener("click", () => { set(idea); change(); });
   function update() {
     const empty = !input.value.trim();
     input.classList.toggle("guide-empty", empty);
-    source.textContent = empty ? "Missing" : input.value !== (found?.value || "") ? "Changed by you"
+    offer.hidden = !idea || input.value.trim() === idea;
+    source.textContent = empty ? "Missing" : input.value === idea && !found?.draft ? "AI draft, please check" : input.value !== (found?.value || "") ? "Changed by you"
       : found.draft ? `${found.source}, please check` : `From ${found.source.replace(/^(File|Website|Photo)/, word => word.toLowerCase())}`;
   }
   input.addEventListener("input", () => { confirmTouched = true; update(); change(); });
   update();
-  const row = labeled(label, input);
-  row.classList.add("guide-field");
-  row.append(source);
-  return {field, input, row, changed: () => input.value !== (found?.value || "") || Boolean(found?.draft)};
+  const row = element("div", "", "guide-field");
+  row.append(labeled(label, input), source, offer);
+  return {field, input, row, set, changed: () => input.value !== (found?.value || "") || Boolean(found?.draft)};
+}
+
+function aiWriting(group) {
+  const stages = pipelineState?.stages || {};
+  return !Object.keys(group.drafts).length && ["describe", "seo"].some(name => stages[name]?.state === "running");
+}
+
+/* Tags as chips: remove one with a click, add one with Enter or a comma. */
+function tagField(group) {
+  const tags = [...group.tags];
+  const before = JSON.stringify(tags);
+  const row = element("div", "", "guide-field");
+  const box = element("div", "", "guide-tags");
+  const input = element("input");
+  input.maxLength = 40;
+  input.placeholder = "Add a tag";
+  input.setAttribute("aria-label", "Add a tag");
+  const note = element("small", "", "guide-source");
+  function add() {
+    for (const tag of input.value.split(",").map(item => item.trim()).filter(Boolean)) {
+      if (tags.length < 12 && !tags.some(item => item.toLowerCase() === tag.toLowerCase())) tags.push(tag);
+    }
+    input.value = "";
+  }
+  function draw() {
+    const chips = tags.map(tag => {
+      const chip = button(tag, () => { tags.splice(tags.indexOf(tag), 1); confirmTouched = true; draw(); input.focus(); });
+      chip.className = "guide-tag";
+      chip.append(element("span", "×"));
+      chip.setAttribute("aria-label", `Remove the tag ${tag}`);
+      return chip;
+    });
+    box.replaceChildren(...chips, input);
+    note.textContent = tags.length >= 12 ? "12 tags are the limit" : tags.length ? "" : aiWriting(group) ? "The local AI is still working on this photo" : "No tags yet";
+  }
+  input.addEventListener("input", () => { confirmTouched = true; if (input.value.includes(",")) { add(); draw(); input.focus(); } });
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      add();
+      draw();
+      input.focus();
+    } else if (event.key === "Backspace" && !input.value && tags.length) {
+      tags.pop();
+      confirmTouched = true;
+      draw();
+      input.focus();
+    }
+  });
+  draw();
+  row.append(element("span", "Tags", "guide-label"), box, note);
+  return {row, tags, read: () => { add(); return tags; }, changed: () => JSON.stringify(tags) !== before};
 }
 
 function renderConfirm() {
@@ -635,11 +720,15 @@ function renderConfirm() {
     const mark = element("span", "", "guide-check");
     mark.append(icon("check"));
     toggle.append(picture(group, group.original_file, true, 640), mark);
+    const main = group.members.find(item => item.path === group.original_file);
+    toggle.classList.toggle("is-upright", main.height > main.width);
+    const side = element("div", "", "guide-photo-side");
     const fields = element("div", "", "guide-fields");
     const texts = [["title", "Name"], ["alt_text", "Alt text"], ["caption", "Caption"]]
       .map(([field, label]) => textField(group, field, label, () => update()));
+    const tags = tagField(group);
     const facts = [group.details.taken && `Taken ${group.details.taken.value}`, group.details.camera?.value, group.details.place?.value,
-      group.sizes.length > 1 && `This text goes to all ${group.sizes.length} sizes and copies`].filter(Boolean);
+      group.sizes.length > 1 && `Used for all ${group.sizes.length} sizes and copies`].filter(Boolean);
     const more = button("More details", () => openGroup(group.id));
     more.className = "guide-more";
     const reject = button("Reject", () => settleCard({node: card, controls: [reject], group, removed: () => {
@@ -652,10 +741,11 @@ function renderConfirm() {
     reject.classList.add("danger");
     const actions = element("div", "", "guide-pick-actions");
     actions.append(reject, more);
-    fields.append(...texts.map(text => text.row), element("p", facts.join(" · "), "muted"), actions);
-    card.append(toggle, fields);
+    side.append(toggle, ...facts.map(fact => element("p", fact, "muted")), actions);
+    fields.append(...texts.map(text => text.row), tags.row);
+    card.append(side, fields);
     list.append(card);
-    return {group, card, toggle, texts};
+    return {group, card, toggle, texts, tags};
   });
   const approve = button("", () => send("confirm"), true);
   const all = button("", () => {
@@ -664,8 +754,15 @@ function renderConfirm() {
     else for (const group of page.groups) selected.add(group.id);
     update();
   });
+  // One click for the names, because a name from a file often says little.
+  const names = button("Use all AI names", () => {
+    for (const {group, texts} of cards) if (selected.has(group.id) && group.drafts.title) texts[0].set(group.drafts.title);
+    update();
+  });
   const note = element("span", "", "muted");
   function update() {
+    names.hidden = !cards.some(({group, texts}) => selected.has(group.id) && group.drafts.title
+      && texts[0].input.value.trim() !== group.drafts.title);
     let gaps = 0;
     for (const {group, card, toggle, texts} of cards) {
       const on = selected.has(group.id);
@@ -686,7 +783,8 @@ function renderConfirm() {
     const chosen = cards.filter(({group}) => selected.has(group.id));
     await run([approve, all], async () => {
       const {result} = await jsonPost("/api/guide/confirm", {action: kind, trek: trek.value || null,
-        items: chosen.map(({group, texts}) => ({group_id: group.id, version: group.version,
+        items: chosen.map(({group, texts, tags}) => ({group_id: group.id, version: group.version,
+          ...(tags.read() && tags.changed() ? {tags: tags.tags} : {}),
           texts: Object.fromEntries(texts.filter(text => text.changed()).map(text => [text.field, text.input.value]))}))});
       const before = new Set(setAside);
       for (const group of page.groups) {
@@ -703,7 +801,7 @@ function renderConfirm() {
   update();
   const chooser = labeled("Place", trek);
   chooser.classList.add("guide-trek");
-  const footer = guideFooter(mainPlaces.length && chooser, approve, all, note);
+  const footer = guideFooter(mainPlaces.length && chooser, approve, all, names, note);
   footer.classList.add("guide-sticky");
   workspace.replaceChildren(intro, aiNotice(), chips, list, footer);
 }

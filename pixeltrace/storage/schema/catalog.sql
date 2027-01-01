@@ -249,6 +249,11 @@ CREATE TABLE IF NOT EXISTS photo_texts (
     PRIMARY KEY(sha256, field)
 );
 
+CREATE TABLE IF NOT EXISTS photo_tags (
+    sha256 TEXT PRIMARY KEY,
+    tags TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS photo_detail_edits (
     path TEXT NOT NULL,
     sha256 TEXT NOT NULL,

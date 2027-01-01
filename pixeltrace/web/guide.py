@@ -8,6 +8,7 @@ from ..storage.catalog import current_suggestion, effective_decision, require_gr
 from ..storage.evidence import get_clues, place_map
 from ..storage.grouping_review import is_ready
 from ..storage.merged import merged_details, save_texts
+from ..storage.review_tags import save_photo_tags
 from ..storage.review import group_row, review_details, undecided_groups
 from ..storage.similarity_review import separate_neighbors
 from .duplicates import choose_main
@@ -291,6 +292,8 @@ def confirm(db, payload):
         group = group_row(db, item["group_id"])
         if action == "confirm" and item.get("texts"):
             save_texts(db, group, item["texts"])
+        if action == "confirm" and item.get("tags") is not None:
+            save_photo_tags(db, group, item["tags"])
         saved.append({"group_id": group["id"], "version": page_version(db, group)})
     return saved
 

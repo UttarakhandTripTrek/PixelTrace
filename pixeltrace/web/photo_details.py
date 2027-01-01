@@ -22,6 +22,9 @@ def update_details(db, payload):
             raise ValueError("Write a description of up to 4,000 characters.")
         description = description.strip() or None
     raw_seo = payload.get("seo")
+    drafted = {"title": None, **current["seo"]} if current["seo"] else None
+    if raw_seo is not None and drafted and "title" not in raw_seo:
+        raw_seo = {**raw_seo, "title": drafted["title"]}
     seo = SeoMetadata.model_validate(raw_seo).model_dump() if raw_seo is not None else None
     # Preserve existing overrides for fields the reviewer did not change.
     old = db.execute("SELECT description, seo_json FROM photo_detail_edits WHERE path=? AND sha256=?",
@@ -30,7 +33,7 @@ def update_details(db, payload):
     saved_seo = dump(seo) if seo is not None else None
     if description == current["description"]:
         saved_description = old["description"] if old else None
-    if seo == current["seo"]:
+    if seo == drafted:
         saved_seo = old["seo_json"] if old else None
     revision = key(current["edit_revision"], saved_description, saved_seo)
     db.execute("INSERT OR REPLACE INTO photo_detail_edits VALUES (?,?,?,?,?)",

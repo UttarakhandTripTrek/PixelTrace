@@ -8,6 +8,7 @@ import re
 
 from .content import file_content
 from .evidence import place_name
+from .review_tags import photo_tags
 
 TEXTS = ("title", "alt_text", "caption", "description")
 LIMITS = {"title": 160, "alt_text": 300, "caption": 1000, "description": 4000}
@@ -173,7 +174,8 @@ def merged_details(db, group):
     details, pages = archive_details(files)
     content = file_content(db, main["path"], main["sha256"]) or {}
     seo = content.get("seo") or {}
-    for field, value, model in (("alt_text", seo.get("alt_text"), content.get("seo_model")),
+    drafts = {field: seo[field] for field in ("title", "alt_text", "caption") if seo.get(field)}
+    for field, value, model in (("title", seo.get("title"), content.get("seo_model")), ("alt_text", seo.get("alt_text"), content.get("seo_model")),
                                 ("caption", seo.get("caption"), content.get("seo_model")),
                                 ("description", content.get("description"), content.get("vision_model"))):
         if value and model == "Edited by reviewer":
@@ -195,7 +197,7 @@ def merged_details(db, group):
             records.setdefault(PurePosixPath(row["path"]).parent, record)
     return {"details": details, "pages": pages,
             "ai_description": content.get("description") if content.get("vision_model") != "Edited by reviewer" else None,
-            "tags": seo.get("tags") or [],
+            "tags": photo_tags(db, group["id"], seo.get("tags") or []), "drafts": drafts,
             "attachment_ids": sorted({row["wp_attachment_id"] for row in files if row["wp_attachment_id"]}),
             "missing": [field for field in ("title", "alt_text", "caption") if field not in details],
             "sizes": [{"path": row["path"], "width": row["width"], "height": row["height"],
