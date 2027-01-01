@@ -1,5 +1,5 @@
 function groupingReasons(match) {
-  const percent = `${(match.score * 100).toFixed(1)}%`;
+  const percent = `${((match.score ?? match.match_score) * 100).toFixed(1)}%`;
   return ({
     sha256: ["Identical file contents", "Matching SHA-256 fingerprint"],
     identical_pixels: ["Identical full-resolution pixels after applying image orientation"],
@@ -216,6 +216,8 @@ function mainPhotoPicker(group) {
   const actions = element("div", "", "actions");
   actions.append(confirm);
   if (group.grouping_ready && !detail) actions.append(button("Open main photo", () => openGroup(group.id)));
+  if (pipelineState?.enabled && group.members.some(member => member.relation !== "original"
+      && ["manual_review", "reviewed_group"].includes(member.match_method))) actions.append(reopenButton(group));
   panel.append(choices);
   if (group.members.length === 2) {
     const [left, right] = group.members;

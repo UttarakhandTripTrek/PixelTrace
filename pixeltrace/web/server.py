@@ -33,7 +33,7 @@ from .website import template
 from .duplicates import update_group
 from .agents import agent_results
 from .evidence import evidence_page
-from .guide import approve, confirm, confirm_page, reject, settle_similar, sort_page, unapprove, unreject
+from .guide import approve, confirm, confirm_page, reject, reopen, settle_similar, sort_page, unapprove, unreject
 from .photo_details import update_details
 from .review import apply_review, get_group, load_checks, queue
 from .review_filters import filtered_review
@@ -257,7 +257,7 @@ def serve(db_path, port, limit, open_browser, checks_path=None, *, watcher=None,
                               "/api/website/online", "/api/website/stop")
             sort_routes = {"/api/guide/approve": approve, "/api/guide/unapprove": unapprove,
                            "/api/guide/similar": settle_similar, "/api/guide/reject": reject,
-                           "/api/guide/unreject": unreject}
+                           "/api/guide/unreject": unreject, "/api/guide/reopen": reopen}
             if self.path not in ("/api/decision", "/api/review/tags", "/api/group/choose", "/api/photo/details", "/api/guide/confirm") and not (
                 watcher and (self.path in service_routes or self.path in sort_routes)
             ):
@@ -333,7 +333,7 @@ def serve(db_path, port, limit, open_browser, checks_path=None, *, watcher=None,
                             db.execute("INSERT OR REPLACE INTO stage_state VALUES ('group_review',?)",
                                        (key(revision(db, "group_review"), payload),))
                     if result["changed"]:
-                        watcher.request_update()
+                        watcher.request_update(regroup=result.get("regroup", False))
                     watcher.record_review()
                     self.json(200, result)
                     return

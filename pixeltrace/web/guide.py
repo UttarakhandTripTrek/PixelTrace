@@ -218,7 +218,23 @@ def settle_similar(db, payload):
         merged = choose_main(db, merge_groups(db, [best, *(item for item in join if item != best)]), path)
         joined = [merged]
     keep_apart(db, [*joined, *(group_id for group_id in current if group_id not in join)])
-    return {"signatures": [], "changed": True}
+    return {"signatures": [], "changed": True,
+            "joined": [{"group_id": item, "signature": group_row(db, item)["signature"]} for item in joined]}
+
+
+def reopen(db, payload):
+    """Forget the reviewer's choice for one group. The next grouping sorts its files again and asks again."""
+    require_grouped(db)
+    group = group_row(db, payload["group_id"])
+    if payload.get("signature") != group["signature"]:
+        raise ValueError("This group changed. Open the page again.")
+    forgotten = db.execute("DELETE FROM group_overrides WHERE path IN (SELECT path FROM group_members WHERE group_id=?)",
+                           (group["id"],)).rowcount
+    if not forgotten:
+        raise ValueError("PixelTrace grouped these files without a choice from you, so there is nothing to undo.")
+    db.execute("DELETE FROM grouping_rejections WHERE path IN (SELECT path FROM group_members WHERE group_id=?)", (group["id"],))
+    withdraw(db, group["signature"])
+    return {"changed": True, "regroup": True}
 
 
 def bucket_for(db, row, places):

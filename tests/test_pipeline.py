@@ -63,7 +63,7 @@ class PipelineAcceptanceTests(unittest.TestCase):
     def test_grouping_and_human_verification(self):
         media = self.root / "photos"
         media.mkdir()
-        sample = next((ROOT / "photos").rglob("*.jpg"))
+        sample = ROOT / "photos/fixtures/synthetic-19.jpg"
         original = media / "ridge.jpg"
         shutil.copyfile(sample, original)
         shutil.copyfile(sample, media / "exact.jpg")
@@ -173,7 +173,7 @@ class PipelineAcceptanceTests(unittest.TestCase):
 
         media = self.root / "photos"
         media.mkdir()
-        sample = next((ROOT / "photos").rglob("*.jpg"))
+        sample = ROOT / "photos/fixtures/synthetic-19.jpg"
         shutil.copyfile(sample, media / "ridge.jpg")
         shutil.copyfile(sample, media / "exact.jpg")
         self.command("scan", "--media", media)

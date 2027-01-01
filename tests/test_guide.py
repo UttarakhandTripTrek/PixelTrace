@@ -16,7 +16,7 @@ from pixeltrace.agents.inventory.inputs import uploads_prefix
 from pixeltrace.reporting.exporting import export_records, render_sizes
 from pixeltrace.storage.catalog import access
 from pixeltrace.storage.library import review_totals
-from pixeltrace.web.guide import approve, confirm, confirm_page, explain, settle_similar, sort_page, unapprove
+from pixeltrace.web.guide import approve, confirm, confirm_page, explain, reopen, settle_similar, sort_page, unapprove
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +50,7 @@ class GuideTests(unittest.TestCase):
 
     def test_photos_reach_confirm_only_after_approval(self):
         self.photo(13, "one", crop=True)
-        self.photo(1, "two", crop=True)
+        self.photo(35, "two", crop=True)
         self.photo(2, "three")
         self.command("scan", "--media", self.media)
         self.assertEqual(self.command("group")["held_groups"], 2)
@@ -150,6 +150,15 @@ class GuideTests(unittest.TestCase):
         with access(self.db) as db:
             again = sort_page(db, {"bucket": ["done"]})["groups"]
             self.assertEqual([(item["id"], item["signature"]) for item in again], [(group["id"], group["signature"])])
+        # A wrong join can be taken back, and the files are sorted again.
+        with access(self.db) as db, db:
+            with self.assertRaises(ValueError):
+                reopen(db, {"group_id": group["id"], "signature": "old"})
+            self.assertTrue(reopen(db, {"group_id": group["id"], "signature": group["signature"]})["regroup"])
+        self.command("group")
+        with access(self.db) as db:
+            counts = sort_page(db, {})["counts"]
+            self.assertEqual((counts["copies"], counts["single"], counts["done"]), (0, 4, 0))
 
     def test_enlarged_uploads_need_no_choice_but_real_detail_does(self):
         with Image.open(SAMPLES[0]) as source:

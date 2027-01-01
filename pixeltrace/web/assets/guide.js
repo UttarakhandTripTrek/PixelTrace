@@ -370,6 +370,7 @@ async function settleCard(card, url, payload, text) {
 
 function undoFor(url, result) {
   const back = {"/api/guide/approve": ["/api/guide/unapprove", {signatures: result.signatures}],
+    "/api/guide/similar": result.joined?.length && ["/api/guide/reopen", result.joined[0]],
     "/api/guide/reject": ["/api/guide/unreject", {rejected: result.rejected}]}[url];
   if (!back) return [];
   return [button("Undo", async event => {
@@ -433,10 +434,20 @@ async function sendSort(controls, url, payload, text) {
   });
 }
 
-/* Photos that look the same. Everything starts selected, so the usual answer is one click. */
+/* Takes back a join or a main photo. The files are sorted again, and unclear photos come back as a question. */
+function reopenButton(group) {
+  const control = button("Not the same photo? Sort again", () => run([control], async () => {
+    await jsonPost("/api/guide/reopen", {group_id: group.id, signature: group.signature});
+    message.textContent = "Your choice is removed. These files are sorted again and come back in Sort copies in a moment.";
+  }));
+  return control;
+}
+
+/* Photos that look the same. Nothing is selected in a larger set, because one click must not join different photos. */
 function similarCard(found) {
   const card = element("article", "", "guide-sort");
-  const chosen = new Set(found.groups.map(group => group.id));
+  const pair = found.groups.length === 2;
+  const chosen = new Set(pair ? found.groups.map(group => group.id) : []);
   let best = found.best;
   const frame = element("div", "", "guide-big");
   const main = element("p", "", "guide-similar-main");
@@ -445,6 +456,7 @@ function similarCard(found) {
     const item = element("div", "", "guide-same");
     const pick = button("", () => {
       sortTouched = true;
+      if (pair) return;
       if (chosen.has(group.id)) chosen.delete(group.id);
       else chosen.add(group.id);
       if (!chosen.has(best)) best = [found.best, ...chosen].find(id => chosen.has(id));
@@ -467,14 +479,14 @@ function similarCard(found) {
   });
   const shown = Object.fromEntries(found.groups.map(group => [group.id, group.signature]));
   const join = button("", () => sendSort([join, apart], "/api/guide/similar", {groups: shown, join: [...chosen], best},
-    "Joined. Their details are combined under one main photo."), true);
-  const apart = button("No, all different photos", () => sendSort([join, apart], "/api/guide/similar", {groups: shown, join: []},
+    "Joined. Their details are combined under one main photo."), !pair);
+  const apart = button(pair ? "No, different photos" : "No, all different photos", () => sendSort([join, apart], "/api/guide/similar", {groups: shown, join: []},
     "Kept as separate photos."));
   function update() {
     for (const {group, pick, mark, use, file} of marks) {
       const isMain = group.id === best && chosen.size > 1;
       pick.setAttribute("aria-pressed", String(chosen.has(group.id)));
-      mark.textContent = isMain ? "Main photo" : chosen.has(group.id) ? "Same photo" : "";
+      mark.textContent = isMain ? "Main photo" : chosen.has(group.id) && !pair ? "Same photo" : "";
       use.hidden = isMain;
       if (group.id === best && frame.dataset.path !== file.path) {
         frame.dataset.path = file.path;
@@ -484,8 +496,8 @@ function similarCard(found) {
       if (group.id === best && best !== found.best) main.textContent = `Main photo: ${fileTitle(file.path)}, ${file.width} × ${file.height}, chosen by you.`;
     }
     join.disabled = chosen.size < 2;
-    join.textContent = chosen.size < 2 ? "Select the same photos" : chosen.size === found.groups.length
-      ? `Yes, join these ${chosen.size}` : `Join the ${chosen.size} selected, keep the rest apart`;
+    join.textContent = chosen.size < 2 ? "Select the same photos" : pair ? "Yes, the same photo"
+      : chosen.size === found.groups.length ? `Join all ${chosen.size}` : `Join the ${chosen.size} selected, keep the rest apart`;
   }
   update();
   const left = element("div");
