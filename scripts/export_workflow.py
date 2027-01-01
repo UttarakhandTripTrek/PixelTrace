@@ -6,8 +6,8 @@ from shutil import copyfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
-def export(output):
-    assets = Path(__file__).resolve().parents[1] / "photosakshi" / "web" / "assets"
+def export(output, repository=None):
+    assets = Path(__file__).resolve().parents[1] / "pixeltrace" / "web" / "assets"
     media = ("pipeline.webp", "grouping.webp", "review.webp", "demo.mp4")
     files = {"index.html": assets / "workflow.html"}
     files.update({f"product/{name}": assets / "product" / name for name in media})
@@ -19,6 +19,20 @@ def export(output):
     (output / "product").mkdir(exist_ok=True)
     for name, source in files.items():
         copyfile(source, output / name)
+    if repository:
+        # On the website, the header and the install steps lead to the project on GitHub.
+        address = f"https://github.com/{repository}"
+        page = output / "index.html"
+        text = page.read_text(encoding="utf-8")
+        for mark, replacement in (
+                ("<!-- dashboard-link -->", f'<a class="nav-dashboard" href="{address}">GitHub</a>'),
+                ("<!-- clone -->", f"git clone {address}.git\ncd {repository.split('/')[1]}\n"),
+                ("Run from the downloaded project directory on", "You need")):
+            if mark not in text:
+                raise ValueError(f"the page has no {mark}")
+            text = text.replace(mark, replacement)
+        text = text.replace("You need macOS or Linux with", "You need macOS or Linux, and")
+        page.write_text(text, encoding="utf-8")
     (output / ".nojekyll").touch()
 
     archive = output.with_suffix(".zip")
@@ -31,5 +45,6 @@ def export(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("dist/pixeltrace-pages"))
+    parser.add_argument("--repository", help="owner/name on GitHub, for the links on the page")
     args = parser.parse_args()
-    print(export(args.output).resolve())
+    print(export(args.output, args.repository).resolve())

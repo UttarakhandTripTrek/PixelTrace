@@ -1,8 +1,0 @@
-# Photo paths are relative to this file. Set media to your own folder when ready.
-media: demo/photos
-db: .pixeltrace/catalog.db
-checkpoint: .pixeltrace/checkpoints.db
-port: 8766
-mode: rules
-content:
-  enabled: false

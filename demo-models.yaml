@@ -1,0 +1,13 @@
+# The same demo with the local AI. Ollama must be running with both models.
+media: demo/photos
+db: .pixeltrace-models/catalog.db
+checkpoint: .pixeltrace-models/checkpoints.db
+port: 8766
+model: qwen3-vl:4b-instruct
+vision_model: qwen3-vl:4b-instruct
+mode: agent
+# dino_model: .models/dinov2-small.pt
+content:
+  enabled: true
+  seo_model: qwen3-vl:4b
+  seo_prompt_format: qwen-chatml

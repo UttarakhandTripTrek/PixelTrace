@@ -9,10 +9,11 @@ from PIL import Image
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.test import EnvironBuilder
 
-from photosakshi.agents.inventory.worker import inventory
-from photosakshi.intake.archive import add_to_archive, url_filename
-from photosakshi.storage.catalog import read_catalog
-from photosakshi.web.uploads import import_folder
+from pixeltrace.agents.grouping import grouped
+from pixeltrace.agents.inventory.worker import inventory
+from pixeltrace.intake.archive import add_to_archive, url_filename
+from pixeltrace.storage.catalog import access, read_catalog
+from pixeltrace.web.uploads import import_folder
 
 
 class ArchiveIntakeTests(unittest.TestCase):
@@ -43,6 +44,8 @@ class ArchiveIntakeTests(unittest.TestCase):
         catalog = self.root / "catalog.db"
         report = inventory(self.archive, catalog)
         self.assertEqual(report["files_selected"], 2)
+        with access(catalog) as db:
+            self.assertEqual(grouped(db)["ready_groups"], 1)
         with self.assertRaisesRegex(ValueError, "outside the watched archive"):
             add_to_archive(str(self.root), self.archive, self.settings)
 
@@ -54,7 +57,7 @@ class ArchiveIntakeTests(unittest.TestCase):
         response.headers = {"Content-Length": str(len(data))}
 
         base_url = "https://photos.example.test/wp-content/uploads/2018/10/north-ridge.jpg"
-        with patch("photosakshi.intake.sources.build_opener") as opener:
+        with patch("pixeltrace.intake.sources.build_opener") as opener:
             opener.return_value.open.return_value = response
             result = add_to_archive(base_url + "?signature=private#preview", self.archive, self.settings)
 
@@ -64,7 +67,7 @@ class ArchiveIntakeTests(unittest.TestCase):
 
         catalog = self.root / "catalog.db"
         attachment = {"id": 42, "url": base_url}
-        with patch("photosakshi.agents.inventory.worker.read_wordpress", return_value=(
+        with patch("pixeltrace.agents.inventory.worker.read_wordpress", return_value=(
             {"2018/10/north-ridge.jpg": {42: attachment, 99: {"url": base_url.replace("photos.", "another.")}}},
             2,
         )):

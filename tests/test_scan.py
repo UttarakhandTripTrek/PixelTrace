@@ -32,7 +32,7 @@ class ScanAcceptanceTests(unittest.TestCase):
 
     def run_scan(self, *flags, ok=True):
         result = subprocess.run(
-            [sys.executable, "-m", "photosakshi", "scan", "--media", str(self.media),
+            [sys.executable, "-m", "pixeltrace", "scan", "--media", str(self.media),
              "--db", str(self.db), *flags],
             capture_output=True, text=True, timeout=15,
         )
@@ -87,7 +87,7 @@ class ScanAcceptanceTests(unittest.TestCase):
         script = """
 import sys, time
 from pathlib import Path
-from photosakshi import scan
+from pixeltrace import scan
 
 scan_file = scan.scan_file
 def park(path):
@@ -236,6 +236,39 @@ INSERT INTO `trail_term_relationships` VALUES (16,8,0);
         self.assertIn("multiple WordPress sites", self.run_scan("--wp-export", str(multisite), ok=False))
         report = self.run_scan("--wp-export", str(multisite), "--wp-prefix", "trail_")
         self.assertEqual(report["wordpress"]["matched_files"], 2)
+
+    def test_wordpress_page_and_camera_data_become_evidence(self):
+        from pixeltrace.agents.evidence.worker import collect
+        from pixeltrace.agents.grouping.worker import grouped
+        from pixeltrace.storage.catalog import access
+        from pixeltrace.web.evidence import evidence_page
+
+        self.image("WA0001.jpg")
+        export = self.root / "archive.sql"
+        export.write_text(r"""
+INSERT INTO `t_posts`
+  (`ID`,`post_type`,`post_title`,`post_name`,`post_content`,`post_excerpt`,`post_status`,`guid`,`post_parent`,`post_date`) VALUES
+  (12,'attachment','WA0001','wa','','','inherit','https://example.org/wp-content/uploads/WA0001.jpg',16,'2017-06-14 06:59:54'),
+  (16,'page','Roopkund Trek','roopkund-trek','Text','','publish','https://example.org/?page_id=16',0,'2016-01-01 00:00:00');
+INSERT INTO `t_postmeta` VALUES
+  (1,12,'_wp_attached_file','WA0001.jpg'),
+  (2,12,'_wp_attachment_metadata','a:1:{s:10:"image_meta";a:5:{s:8:"aperture";s:3:"5.6";s:6:"camera";s:9:"Canon 60D";s:17:"created_timestamp";s:10:"1460544382";s:3:"iso";s:3:"100";s:13:"shutter_speed";s:5:"0.005";}}'),
+  (3,16,'_yoast_wpseo_focuskw','roopkund trek');
+""")
+        self.run_scan("--wp-export", str(export))
+        with access(self.db) as db:
+            grouped(db)
+            collect(db, Path("places/himalaya.yaml"))
+            page = evidence_page(db, {})
+        rows = {row["label"]: row for row in page["items"][0]["site"]}
+        self.assertEqual(rows["Uploaded for page"]["value"], "Roopkund Trek")
+        self.assertIn("Points to Roopkund", rows["Uploaded for page"]["use"])
+        self.assertEqual(rows["Page keyword"]["value"], "roopkund trek")
+        self.assertEqual((rows["Camera"]["value"], rows["Settings"]["value"], rows["Taken on"]["value"]),
+                         ("Canon 60D", "1/200 s · f/5.6 · ISO 100", "2016-04-13 10:46"))
+        self.assertEqual(rows["Uploaded on"]["value"], "2017-06-14")
+        self.assertFalse(rows["Name"]["used"])
+        self.assertEqual(page["used"], {"text": 0, "place": 1, "camera": 1})
 
     def test_catalog_cannot_be_reused_for_another_media_root(self):
         self.run_scan()

@@ -1,122 +1,103 @@
 # PixelTrace
 
-Local workspace for reviewing photo archives: finds duplicates, correlates WordPress/CSV metadata, suggests places, drafts descriptions/SEO, and records approvals in SQLite. Original files stay in place.
+PixelTrace tidies the photos of a website on your own computer, with local AI models and no paid API. It finds copies and sizes of the same photo, collects what your website and the camera know, drafts missing alt text and captions, and lets you approve the result. Your original files stay as they are.
 
-![PixelTrace pipeline dashboard](photosakshi/web/assets/product/pipeline.webp)
+![Live workflow with seven agents](pixeltrace/web/assets/product/pipeline.webp)
 
----
+## What it does
 
-## How It Works
+1. **Add photos**: choose a folder. Nothing is uploaded to a cloud.
+2. **Sort copies**: all sizes and copies become one main photo with the best name, text and camera data. You approve or reject it.
+3. **Confirm details**: check the place, name, alt text and caption. The local AI drafts what is missing.
+4. **Export**: get JSON or CSV with one record for each photo, or one line for each size.
 
-```mermaid
-flowchart LR
-    A["Local folder (symlinked)<br/>or http/https URL (downloaded)"] --> B[Scan & Inventory]
-    W["Optional Metadata<br/>wp_export (.sql/.xml) · sources.csv"] --> B
-    B --> C[Group Copies]
-    C -->|Single photo| D[Evidence & Places]
-    C -->|Duplicate group| H[Pick Main Photo]
-    H --> D
-    D --> E["Optional: Qwen Description & SEO"]
-    E --> F[Human Review Dashboard]
-    F --> G[SQLite Catalog & Export]
-```
+Seven agents do the work in between: Inventory, Website match, Grouping, Evidence, Labelling, Description and SEO. The live workflow shows what each one is doing.
 
-- **Local folders**: symlinked into `media` (no copying/uploading—safe for 50K+ photos).
-- **Remote URLs (`http://` / `https://`)**: downloaded into `media`.
-- **Metadata optional**: if `wp_export` or `sources.csv` is present, PixelTrace attaches tags, captions, alt text, and post usages. If absent, it scans the image files alone.
+## Start
 
----
+You need Python 3.9 or later on macOS or Linux.
 
-## Quick Start
-
-### 1. Install
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -e '.[events]'
+pixeltrace watch                              # opens a small demo
 ```
 
-### 2. Choose how to run
+For your own photos:
 
-| Mode | Command | Best for |
-| --- | --- | --- |
-| **Live server + watcher (recommended)** | `pixeltrace watch --config pixeltrace.yaml` | Always-on dashboard + folder watcher (`http://127.0.0.1:8766/`) |
-| **Demo with local Qwen models** | `pixeltrace watch --config pixeltrace-models.yaml` | Descriptions & SEO via Ollama |
-| **One-shot CLI + review UI** | `pixeltrace pipeline --media photos --limit 500 && pixeltrace review` | Batch run without file watcher |
+```sh
+cp pixeltrace.example.yaml pixeltrace.yaml    # set `media` to your photo folder
+pixeltrace doctor                             # checks everything, and says what to fix
+pixeltrace watch
+```
 
-Use `--no-browser` with `pixeltrace watch` to start only the server.
+### Local AI (optional)
 
-### 3. Enable Ollama models (optional)
+Without AI, PixelTrace still sorts copies and reads website data, file names and camera data. To draft missing text, install [Ollama](https://ollama.com/download), get the models, and set `mode: agent` and `content: enabled: true` in `pixeltrace.yaml`.
+
 ```sh
 ollama pull qwen3-vl:4b-instruct
 ollama pull qwen3-vl:4b
 ```
 
----
+DINOv2 finds photos that only look alike. It is optional too, and "How it works" in the dashboard explains how to add it.
 
-## Configuration (`pixeltrace.yaml`)
+## Connect your website
 
-```yaml
-media: /path/to/your/photos          # Folder to scan (or keep `photos` and symlink folders in UI)
-db: .pixeltrace/local-catalog.db
-checkpoint: .pixeltrace/local-checkpoints.db
-port: 8766
-mode: rules                          # `rules` (no LLM) or model mode
-content:
-  enabled: false                     # true when using Ollama
-# Optional metadata:
-wp_export: /path/to/wordpress.sql    # .sql, .sql.gz, or WXR .xml
-wp_prefix: wp_                       # Only if your WordPress table prefix differs
-sources_csv: /path/to/sources.csv    # Optional CSV manifest
-```
+Open **Connectors** in the dashboard and choose one of these. PixelTrace shows how many of your photos the data knows before it uses it.
 
----
+| Source | What you need |
+| --- | --- |
+| WordPress | The address of the site, a database export (`.sql`, `.sql.gz`) or the export file (`.xml`) |
+| Table | A CSV file. The page offers one that already lists your photos |
+| Any other CMS | A JSON file in the [PixelTrace format](docs/site-file.md) |
 
-## WordPress Correlation
+Is your CMS missing? [docs/site-file.md](docs/site-file.md) shows how to add a connector, and [CONTRIBUTING.md](CONTRIBUTING.md) how to share it.
 
-PixelTrace parses standard MySQL dumps (`.sql` / `.sql.gz`) directly without executing SQL. It correlates images by relative path under `/wp-content/uploads/`.
+A WordPress export needs only these tables. Leave the others out, because they can hold private data:
 
-- **Required tables**: `posts`, `postmeta`, `terms`, `term_taxonomy`, `term_relationships`
-- **Postmeta keys used**: `_wp_attached_file`, `_wp_attachment_metadata`, `_wp_attachment_image_alt`, `_thumbnail_id`
-
-Export only what PixelTrace needs:
 ```sh
 mysqldump -u user -p database_name \
-  wp_posts wp_postmeta wp_terms wp_term_taxonomy wp_term_relationships \
-  > wordpress.sql
+  wp_posts wp_postmeta wp_terms wp_term_taxonomy wp_term_relationships > wordpress.sql
 ```
 
-### Alternative: `sources.csv`
-If you don't have a SQL dump, place a CSV at `photos/sources.csv` (or set `sources_csv`):
-```csv
-filename,source_page,image_url,site_alt_text
-hike/photo.jpg,https://example.com/post,https://example.com/wp-content/uploads/hike/photo.jpg,Ridge view
-```
+## Your places
 
----
+PixelTrace suggests places only from your own list. [docs/places.md](docs/places.md) shows how to write one, and [places/himalaya.yaml](places/himalaya.yaml) is a full example.
 
-## Code Layout
+## Privacy
 
-```mermaid
-flowchart TD
-    UI[photosakshi/web] --> WF[photosakshi/workflow]
-    UI --> IN[photosakshi/intake]
-    WF --> AG[photosakshi/agents]
-    AG --> ST[photosakshi/storage]
-    AG --> RP[photosakshi/reporting]
-```
+Photos, website data and AI models stay on your computer. Two functions use the internet, and only when you choose them: reading a website from its address or adding a photo from a link, and place names for photos with GPS (`geocoding`), which sends the rounded position to OpenStreetMap.
 
-- `photosakshi/intake/` — Symlink local folders & download HTTP(S) URLs.
-- `photosakshi/agents/` — Inventory, WordPress/CSV correlation, grouping, evidence, labelling, description, SEO.
-- `photosakshi/workflow/` — Folder watcher, LangGraph orchestration, SQLite checkpoints.
-- `photosakshi/web/` — Local HTTP server, dashboard, review APIs.
-- `photosakshi/storage/` — SQLite schemas and transactions.
-- `photosakshi/reporting/` — Exports and evaluation.
+## Commands
 
----
+| Command | Purpose |
+| --- | --- |
+| `pixeltrace watch` | Dashboard that watches the photo folder |
+| `pixeltrace doctor` | Check the setup |
+| `pixeltrace check site.json` | Check a PixelTrace file |
+| `pixeltrace connect wordpress dump.sql site.json` | Turn an export into a PixelTrace file (also `connect csv`) |
+| `pixeltrace pipeline --media photos` and `pixeltrace review` | One run without the watcher |
 
-## Tests & Checks
+`watch`, `doctor` and `match` use `pixeltrace.yaml`, or else the demo settings. Choose another file with `--config`.
+
+## Code
+
+- `pixeltrace/connectors/`: the site file format and the connectors that make it
+- `pixeltrace/agents/`: the agents, from inventory to SEO
+- `pixeltrace/workflow/`: folder watcher and LangGraph workflow with checkpoints
+- `pixeltrace/web/`: local server and dashboard
+- `pixeltrace/storage/`, `pixeltrace/reporting/`: SQLite catalog, exports and evaluation
+
+[docs/architecture.md](docs/architecture.md) explains how they work together. Run the tests with:
 
 ```sh
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests
 ```
+
+`python scripts/export_workflow.py` builds the website, and GitHub publishes it from `main` (Settings > Pages > Source: GitHub Actions). `python scripts/make_release.py ../pixeltrace-release` copies the project to a new folder without your settings and the git history.
+
+## Licence
+
+[MIT](LICENSE). The DINOv2 and Qwen models have their own licences. The pictures in the screenshots are public domain or CC0 images from [scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html).

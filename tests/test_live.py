@@ -2,8 +2,8 @@ import json
 from types import SimpleNamespace
 import unittest
 
-from photosakshi.web.stream import stream
-from photosakshi.workflow.updates import Updates
+from pixeltrace.web.stream import stream
+from pixeltrace.workflow.updates import Updates
 
 
 class LiveTests(unittest.TestCase):

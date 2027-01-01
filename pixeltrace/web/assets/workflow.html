@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PixelTrace groups duplicate photos, drafts descriptions and SEO locally, and lets you approve what goes into your catalog.">
+  <meta name="theme-color" content="#10151c">
+  <title>PixelTrace · Local photo review</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #10151c;
+      --paper: #121922;
+      --surface: #18212c;
+      --ink: #f1f5fa;
+      --muted: #b0bdcc;
+      --rule: #344253;
+      --accent: #d9f58e;
+      --accent-ink: #17220d;
+      --signal: #a6aaee;
+      --sans: Geist, Inter, system-ui, sans-serif;
+      --mono: "Geist Mono", ui-monospace, monospace;
+      --quick: 120ms cubic-bezier(.2,0,0,1);
+      --panel: 220ms cubic-bezier(.16,1,.3,1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 82px; }
+    body { margin: 0; background: var(--background); color: var(--ink); font: 16px/1.6 var(--sans); }
+    a { color: inherit; text-underline-offset: .22em; }
+    a:focus-visible, summary:focus-visible, video:focus-visible, .diagram-container:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 5px;
+    }
+    img, video { display: block; max-width: 100%; }
+    h1, h2, h3, p, figure, dl, dd { margin: 0; }
+    code, pre { font-family: var(--mono); }
+    code { overflow-wrap: anywhere; font-size: .9em; }
+    pre { overflow: auto; margin: 14px 0; padding: 14px 18px; border: 1px solid var(--rule); border-radius: 8px;
+      background: var(--background); font-size: .86rem; }
+    pre code { font-size: inherit; }
+    .shell { width: min(100% - 48px, 1344px); margin-inline: auto; }
+    .skip { position: fixed; z-index: 20; inset: 8px auto auto 8px; padding: 10px 14px; background: var(--accent);
+      color: var(--accent-ink); transform: translateY(-150%); }
+    .skip:focus { transform: translateY(0); }
+    header { position: sticky; z-index: 4; top: 0; background: var(--background); border-bottom: 1px solid var(--rule); }
+    .header { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .wordmark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 780; font-size: 1.12rem; }
+    .brand-icon { width: 34px; height: 34px; padding: 7px; border-radius: 9px; background: var(--accent);
+      color: var(--accent-ink); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+    nav { display: flex; flex-wrap: wrap; gap: 0 clamp(8px, 2vw, 25px); align-items: center; }
+    nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--muted);
+      font-size: .88rem; font-weight: 640; }
+    nav a:hover, nav a:focus-visible { color: var(--ink); }
+    nav .nav-dashboard { color: var(--accent); }
+    .hero { display: grid; grid-template-columns: minmax(260px, .83fr) minmax(0, 1.17fr);
+      align-items: center; gap: clamp(20px, 4vw, 70px); padding: clamp(48px, 7vw, 116px) 0 clamp(48px, 7vw, 100px); }
+    h1 { font-size: clamp(3rem, 6vw, 6rem); line-height: 1; letter-spacing: -.057em; word-spacing: .025em; font-weight: 785; text-wrap: balance; }
+    h1 span { color: var(--accent); }
+    .lede { color: var(--muted); margin-top: 20px; max-width: 43ch; font-size: clamp(1rem, 1.6vw, 1.25rem); }
+    .actions { margin-top: 23px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .cta { display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; min-height: 44px;
+      border: 1px solid var(--rule); border-radius: 8px; font-weight: 700; text-decoration: none; transition: transform var(--quick); }
+    .cta:active { transform: translateY(1px); }
+    .cta-primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+    .cta-secondary:hover { background: var(--surface); }
+    .cta svg { height: 17px; width: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .product-shot { border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; background: var(--paper); }
+    .product-shot img { width: 100%; height: auto; }
+    .product-shot figcaption { border-top: 1px solid var(--rule); padding: 9px 14px; color: var(--muted); font-size: .86rem; }
+    .hero .product-shot { animation: settle var(--panel) both; }
+    @keyframes settle { from { transform: translateY(6px); opacity: .76; } }
+    .section { border-top: 1px solid var(--rule); padding: clamp(36px, 5.8vw, 80px) 0; }
+    .section-heading { margin-bottom: 24px; }
+    h2 { font-size: clamp(1.95rem, 3.8vw, 3.65rem); line-height: 1.08; letter-spacing: -.064em; font-weight: 750; text-wrap: balance; }
+    h3 { font-size: 1.13rem; font-weight: 700; line-height: 1.26; letter-spacing: -.02em; }
+    .section-heading p { margin-top: 8px; color: var(--muted); max-width: 67ch; }
+    .demo { display: grid; align-items: center; grid-template-columns: minmax(230px,.66fr) minmax(0,1.34fr); gap: clamp(20px, 5vw, 64px); }
+    .demo video { width: 100%; height: auto; aspect-ratio: 16/9; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); }
+    .demo .section-heading { margin: 0; }
+    .demo a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
+    .features { display: grid; grid-template-columns: minmax(0,1.13fr) minmax(0,.87fr); gap: 16px; align-items: start; }
+    .feature { min-width: 0; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); overflow: hidden; }
+    .feature img { width: 100%; height: auto; border-bottom: 1px solid var(--rule); }
+    .feature div { padding: 18px; }
+    .feature p, .feature-list p, .model p, .install p, .faq p, .workflow-notes p { margin-top: .45rem; color: var(--muted); }
+    .feature-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 26px; margin-top: 22px; }
+    .diagram-container { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
+    .diagram-container svg { display: block; width: 100%; min-width: 1000px; height: auto; }
+    .workflow-caption { color: var(--muted); margin-top: 10px; font-size: .93rem; }
+    .node { fill: #19232e; stroke: #566983; stroke-width: 1.2; }
+    .entry { fill: #213041; }
+    .featured { fill: #252b4a; stroke: var(--signal); }
+    .label { fill: var(--ink); font: 665 20px var(--sans); }
+    .sub { fill: var(--muted); font: 15px var(--sans); }
+    .lane, .arrow-label { fill: var(--muted); font: 500 13px var(--mono); letter-spacing: .065em; }
+    .flow { fill: none; stroke: #8799af; stroke-width: 1.8; marker-end: url(#workflow-arrow); }
+    .flow-preview { fill: none; stroke: var(--signal); stroke-width: 3; stroke-linecap: round;
+      stroke-dasharray: 6 26; marker-end: none; animation: dashFlow 1.6s linear infinite; }
+    @keyframes dashFlow { to { stroke-dashoffset: -32; } }
+    .mobile-flow { display: none; }
+    .workflow-notes { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 26px; margin-top: 24px; }
+    .model-list { display: grid; grid-template-columns: 1.05fr 1.15fr .9fr; gap: 18px; }
+    .model { min-width: 0; padding: 20px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
+    .model code { display: inline-block; color: var(--signal); margin: 7px 0 2px; }
+    .install-grid { display: grid; grid-template-columns: minmax(0,1.14fr) minmax(0,.86fr); gap: 22px; align-items: start; }
+    .install { min-width: 0; padding: 20px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
+    .install a { color: var(--accent); }
+    .install details { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--rule); }
+    .faq { max-width: 80ch; }
+    .faq details { border-bottom: 1px solid var(--rule); padding: 9px 0; }
+    summary { cursor: pointer; min-height: 44px; padding: 9px 0; font-weight: 670; }
+    footer { padding: 22px 0 35px; border-top: 1px solid var(--rule); color: var(--muted); font-size: .9rem; }
+    @media (max-width: 1000px) {
+      .diagram-container { display: none; }
+      .mobile-flow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .mobile-flow > p { padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
+      .mobile-flow .wide { grid-column: 1/-1; }
+    }
+    @media (max-width: 760px) {
+      html { scroll-padding-top: 110px; }
+      .shell { width: calc(100% - 32px); }
+      .header { flex-wrap: wrap; padding-block: 7px; gap: 0 12px; }
+      .hero, .demo, .features, .install-grid, .model-list, .workflow-notes { grid-template-columns: 1fr; }
+      .hero { align-items: start; padding-top: 40px; }
+      .demo { gap: 18px; }
+    }
+    @media (max-width: 425px) {
+      .feature-list { grid-template-columns: 1fr; gap: 13px; }
+      .header nav { gap: 0 12px; }
+      .header nav a { font-size: .79rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .flow-preview { display: none; }
+    }
+    @media print {
+      header, .actions, .flow-preview { display: none; }
+      .diagram-container { overflow: visible; }
+      .diagram-container svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="header shell">
+      <a class="wordmark" href="#content">
+        <svg viewBox="0 0 24 24" class="brand-icon" aria-hidden="true"><path d="M3 18 9 7l4 7 3-5 5 9H3Z"/><path d="M16 5h.01"/></svg>
+        PixelTrace
+      </a>
+      <nav aria-label="On this page">
+        <a href="#demo">Demo</a><a href="#photo-story">Workflow</a><a href="#models-heading">Models</a><a href="#install">Install</a>
+        <!-- dashboard-link -->
+      </nav>
+    </div>
+  </header>
+  <main id="content" class="shell">
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">Review photo archives <span>locally.</span></h1>
+        <p class="lede">PixelTrace finds copies of your photos, drafts alt text and captions with local AI models, and lets you approve the result. Nothing to pay, and your photos stay on your computer.</p>
+        <div class="actions">
+          <a class="cta cta-primary" href="#install">Install locally <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+          <a class="cta cta-secondary" href="#demo">Watch the demo</a>
+        </div>
+      </div>
+      <figure class="product-shot">
+        <img src="product/pipeline.webp" width="1280" height="860" alt="Live workflow with seven agents and the steps that wait for you" fetchpriority="high">
+        <figcaption>The live workflow shows what each agent does and what needs you.</figcaption>
+      </figure>
+    </section>
+
+    <section id="demo" class="section demo" aria-labelledby="demo-heading">
+      <div class="section-heading">
+        <h2 id="demo-heading">See a photo through review</h2>
+        <p>Connect website data, approve the main photos, check the text and export. The local AI is switched off in this recording.</p>
+        <a href="product/demo.mp4">Open MP4</a>
+        <details>
+          <summary>Read the walkthrough</summary>
+          <ol>
+            <li>Live workflow shows the seven agents at work.</li>
+            <li>In Connectors, choose what your website knows about the photos.</li>
+            <li>In Sort copies, approve one main photo for all its sizes.</li>
+            <li>In Confirm details, check the place and the text. Then export.</li>
+          </ol>
+        </details>
+      </div>
+      <video controls playsinline preload="metadata" width="1280" height="720" poster="product/pipeline.webp" aria-label="PixelTrace product demo with on-screen captions">
+        <source src="product/demo.mp4" type="video/mp4">
+        <p><a href="product/demo.mp4">Download the PixelTrace demo</a></p>
+      </video>
+    </section>
+
+    <section class="section" aria-labelledby="tools-heading">
+      <div class="section-heading">
+        <h2 id="tools-heading">What you can do</h2>
+      </div>
+      <div class="features">
+        <article class="feature">
+          <img src="product/grouping.webp" width="1280" height="860" loading="lazy" alt="Sort copies page with a main photo, its details, and the Approve and Reject buttons">
+          <div><h3>Group copies and choose a main photo</h3><p>Compare exact copies, resizes, and crops side by side. Identical files and smaller sizes are sorted automatically. Crops and edited copies wait for your choice. Keep both leaves two photos independent, and rejecting a copy records which main photo you chose.</p></div>
+        </article>
+        <article class="feature">
+          <img src="product/review.webp" width="1280" height="1030" loading="lazy" alt="Confirm details page with the name, alt text and caption of each photo">
+          <div><h3>Review evidence and edit metadata</h3><p>Read the scene and place clues, edit alt text and captions, then approve, correct, or reject. Export approved records as JSON or CSV.</p></div>
+        </article>
+      </div>
+      <div class="feature-list">
+        <article><h3>Connect any website</h3><p>Enter the address of a WordPress site, or choose an export, a CSV table or a JSON file. Other CMSs need only a small connector that writes this JSON file.</p></article>
+        <article><h3>Watch an archive</h3><p>Scan a folder or add a direct image URL. The local watcher keeps working when you close the browser.</p></article>
+        <article><h3>Find an existing photo</h3><p>Search descriptions, tags, aliases, filenames, and review status. Match an incoming photo or folder against the archive and compare candidates side by side.</p></article>
+      </div>
+    </section>
+
+    <section id="photo-story" class="section" aria-labelledby="flow-heading">
+      <div class="section-heading">
+        <h2 id="flow-heading">How the work moves</h2>
+        <p>LangGraph runs the archive and vision lanes in parallel once Grouping releases a photo. SQLite stores the catalog, decisions, and checkpoints locally.</p>
+      </div>
+      <figure>
+        <div class="diagram-container" tabindex="0" aria-label="Scrollable workflow diagram">
+        <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+             aria-labelledby="workflow-title workflow-desc">
+          <title id="workflow-title">An image’s path through PixelTrace</title>
+          <desc id="workflow-desc">Scan feeds grouping review. Released photos enter archive and visual analysis in parallel. Place results and saved descriptions feed SEO and people review the results.</desc>
+          <defs>
+            <marker id="workflow-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0,0 8,3 0,6" fill="#8799af"/>
+            </marker>
+          </defs>
+          <rect width="1280" height="720" fill="#121922"/>
+          <line class="flow" x1="640" y1="96" x2="640" y2="124"/>
+          <path class="flow" d="M565 204 V212 Q565 220 557 220 H318 Q310 220 310 228 V260"/>
+          <path class="flow" d="M715 204 V220 Q715 228 723 228 H962 Q970 228 970 236 V260"/>
+          <line class="flow" x1="310" y1="340" x2="310" y2="376"/>
+          <line class="flow" x1="480" y1="420" x2="800" y2="420"/>
+          <path id="workflow-seo-in" class="flow" d="M970 348 V376"/>
+          <path class="flow" d="M310 464 V524 Q310 532 318 532 H504"/>
+          <path class="flow" d="M970 464 V524 Q970 532 962 532 H776"/>
+          <line class="flow" x1="640" y1="584" x2="640" y2="620"/>
+
+          <text class="lane" x="140" y="245">ARCHIVE ANALYSIS</text>
+          <text class="lane" x="800" y="245">VISUAL ANALYSIS</text>
+          <rect x="577" y="392" width="126" height="20" fill="#121922"/>
+          <text class="arrow-label" x="640" y="406" text-anchor="middle">PLACE RESULTS</text>
+          <rect x="984" y="352" width="132" height="20" fill="#121922"/>
+          <text class="arrow-label" x="1050" y="366" text-anchor="middle">SAVED SCENE</text>
+
+          <rect class="node entry" x="504" y="24" width="272" height="72" rx="6"/>
+          <text class="label" x="524" y="54">Scan</text>
+          <text class="sub" x="524" y="78">Files, pixels and metadata</text>
+
+          <rect class="node" x="470" y="124" width="340" height="80" rx="6"/>
+          <text class="label" x="490" y="155">Group copies</text>
+          <text class="sub" x="490" y="181">Choose a main photo for confirmed copies</text>
+          <rect class="node" x="140" y="260" width="340" height="80" rx="6"/>
+          <text class="label" x="160" y="291">Collect evidence</text>
+          <text class="sub" x="160" y="317">Collect the main photo’s clues</text>
+          <rect class="node" x="140" y="376" width="340" height="88" rx="6"/>
+          <text class="label" x="160" y="409">Suggest places</text>
+          <text class="sub" x="160" y="436">Rules and Qwen vision weigh the clues</text>
+
+          <rect class="node" x="800" y="260" width="340" height="88" rx="6"/>
+          <text class="label" x="820" y="293">Describe photos with Qwen</text>
+          <text class="sub" x="820" y="320">Scene, light, time of day and season</text>
+          <rect class="node featured" x="800" y="376" width="340" height="88" rx="6"/>
+          <text class="label" x="820" y="409">Draft SEO metadata</text>
+          <text class="sub" x="820" y="436">Qwen drafts alt text, captions and tags</text>
+
+          <rect class="node entry" x="504" y="508" width="272" height="76" rx="6"/>
+          <text class="label" x="524" y="539">SQLite catalog</text>
+          <text class="sub" x="524" y="562">Groups, evidence and drafts</text>
+          <rect class="node" x="504" y="620" width="272" height="76" rx="6"/>
+          <text class="label" x="524" y="651">Human review</text>
+          <text class="sub" x="524" y="675">Verify, correct or export</text>
+        <use href="#workflow-seo-in" class="flow-preview" aria-hidden="true"/>
+        </svg>
+        </div>
+        <div class="mobile-flow">
+          <p class="wide"><strong>Scan → Group copies</strong><br>Read files and wait for a main photo when copies are confirmed.</p>
+          <p><strong>Archive analysis</strong><br>Collect evidence and suggest places.</p>
+          <p><strong>Visual analysis</strong><br>Describe the photo and estimate conditions.</p>
+          <p class="wide"><strong>SEO → SQLite → Human review</strong><br>Save the draft, then approve, correct, reject, or export the record.</p>
+        </div>
+        <figcaption class="workflow-caption">SEO uses the saved description and place results. You can start human review once place suggestions are ready. The moving trace illustrates the description handoff. The dashboard shows live activity.</figcaption>
+      </figure>
+      <div class="workflow-notes">
+        <article><h3>A photo and its blog resize arrive</h3><p>Hash and image checks suggest a copy group. Choose the main photo to release it for evidence and vision analysis. The other copy remains linked to the main photo in Rejected.</p></article>
+        <article><h3>A draft is ready to review</h3><p>For a snowy path, the draft might propose <code>hikers-snow-covered-trail.jpg</code> and the alt text “Hikers on a snow-covered mountain trail.” Reviewers can edit both before deciding what to publish.</p></article>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="models-heading">
+      <div class="section-heading">
+        <h2 id="models-heading">Why three model roles</h2>
+        <p>Similarity, visual description, and editorial metadata require different inputs and checks. Run the model stages locally through Ollama and the optional DINOv2 encoder.</p>
+      </div>
+      <div class="model-list">
+        <article class="model"><h3>Find copy candidates</h3><code>DINOv2 Small</code><p>Image embeddings help shortlist similar files. Hashes, pixel checks, and alignment decide whether a candidate is strong enough to group.</p></article>
+        <article class="model"><h3>Read the scene</h3><code>qwen3-vl:4b-instruct</code><p>Describes visible content, estimates light and season, and picks places from your own places list. A weak clue can leave the location unknown.</p></article>
+        <article class="model"><h3>Draft metadata</h3><code>qwen3-vl:4b</code><p>Uses saved scene and place context to draft structured filenames, alt text, captions, and tags for human review.</p></article>
+      </div>
+    </section>
+
+    <section id="install" class="section" aria-labelledby="install-heading">
+      <div class="section-heading">
+        <h2 id="install-heading">Install locally</h2>
+        <p>Run from the downloaded project directory on macOS or Linux with Python 3.9 or later.</p>
+      </div>
+      <div class="install-grid">
+        <article class="install">
+          <h3>Start with rules</h3>
+          <p>This mode scans, groups, and reviews photos using file and pixel checks and place rules.</p>
+          <pre><code><!-- clone -->python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[events]'
+mkdir -p photos
+cat &gt; pixeltrace.yaml &lt;&lt;'YAML'
+media: photos
+db: .pixeltrace/local-catalog.db
+checkpoint: .pixeltrace/local-checkpoints.db
+port: 8766
+mode: rules
+content:
+  enabled: false
+YAML
+pixeltrace doctor
+pixeltrace watch</code></pre>
+          <p>Open <a href="http://127.0.0.1:8766/">the local dashboard</a> and choose <strong>Add photos</strong> or place files in <code>photos</code>.</p>
+        </article>
+        <article class="install">
+          <h3>Enable descriptions and SEO</h3>
+          <p>Install and start <a href="https://ollama.com/download">Ollama</a>, then pull the two checkpoints.</p>
+          <pre><code>ollama pull qwen3-vl:4b-instruct
+ollama pull qwen3-vl:4b</code></pre>
+          <p>In <code>pixeltrace.yaml</code>, set <code>mode: agent</code> and add the model entries below.</p>
+          <pre><code>model: qwen3-vl:4b-instruct
+vision_model: qwen3-vl:4b-instruct
+content:
+  enabled: true
+  seo_model: qwen3-vl:4b
+  seo_prompt_format: qwen-chatml</code></pre>
+          <details><summary>Add DINOv2 visual candidates</summary>
+            <p>Save <code>config.json</code> and <code>model.safetensors</code> from <a href="https://huggingface.co/facebook/dinov2-small/tree/8c0210022ead0e9012784aecff426ff6613bf835">Meta’s DINOv2 Small checkpoint</a> in <code>.models/dinov2-small</code>.</p>
+            <pre><code>python -m pip install -e '.[dino]' transformers
+python scripts/prepare_dino.py \
+  .models/dinov2-small .models/dinov2-small.pt</code></pre>
+            <p>Set <code>dino_model: .models/dinov2-small.pt</code> and restart the watcher.</p>
+          </details>
+        </article>
+      </div>
+    </section>
+
+    <section id="questions" class="section faq" aria-labelledby="faq-heading">
+      <div class="section-heading"><h2 id="faq-heading">Common questions</h2></div>
+      <details><summary>Why are two similar photos separate?</summary><p>They may be different shots, edited versions, or crops with insufficient pixel agreement. Review the evidence in Grouping and use Keep both for independent photos.</p></details>
+      <details><summary>What is waiting for my input?</summary><p>Groups with crops or other differing copies pause until you choose a main photo. The other copies stay linked to that choice in Rejected before approval. Identical files and smaller sizes need no choice.</p></details>
+      <details><summary>Can I close the dashboard?</summary><p>Yes. The watcher stays active independently, and LangGraph checks SQLite on restart to recover committed work.</p></details>
+      <details><summary>What if a group changes after approval?</summary><p>Approval is tied to the exact member set reviewed. The earlier decision stays in the history and the edited group can return for review.</p></details>
+    </section>
+  </main>
+  <footer><div class="shell">PixelTrace · Local photo review and curation · MIT licence</div></footer>
+</body>
+</html>

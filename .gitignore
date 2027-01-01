@@ -3,10 +3,12 @@ __pycache__/
 *.egg-info/
 .venv/
 .models/
-.photosakshi/
 .pixeltrace/
+.pixeltrace-models/
+.idea/
 build/
 dist/
 catalog.db
 catalog.db-*
-.pixeltrace-models/
+# Your own settings. Start from pixeltrace.example.yaml.
+/pixeltrace.yaml

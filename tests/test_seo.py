@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 from pydantic import ValidationError
 
-from photosakshi.agents.seo.worker import SeoMetadata, generate
+from pixeltrace.agents.seo.worker import SeoMetadata, generate
 
 
 class SeoTests(unittest.TestCase):
@@ -62,7 +62,7 @@ class SeoTests(unittest.TestCase):
     def test_handoff_yields_ready_photo_before_visual_batch_finishes(self):
         from queue import SimpleQueue
 
-        from photosakshi.agents.seo.worker import ready_files
+        from pixeltrace.agents.seo.worker import ready_files
 
         handoff = SimpleQueue()
         first = {"path": "first.jpg", "sha256": "one"}
@@ -78,7 +78,7 @@ class SeoTests(unittest.TestCase):
     def test_handoff_finishes_cached_files_and_propagates_failure(self):
         from queue import SimpleQueue
 
-        from photosakshi.agents.seo.worker import ready_files
+        from pixeltrace.agents.seo.worker import ready_files
 
         file = {"path": "cached.jpg", "sha256": "cached"}
         handoff = SimpleQueue()

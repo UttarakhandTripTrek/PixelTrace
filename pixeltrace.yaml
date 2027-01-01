@@ -1,8 +1,0 @@
-media: /Users/santoshjoshi/Documents/utt-photos/uttvolume/uploads
-wp_export: /Users/santoshjoshi/Documents/utt-photos/uttvolume/wordpress_1.sql
-db: .pixeltrace/local-catalog.db
-checkpoint: .pixeltrace/local-checkpoints.db
-port: 8766
-mode: rules
-content:
-  enabled: false

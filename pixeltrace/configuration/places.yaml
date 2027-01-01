@@ -1,0 +1,3 @@
+# PixelTrace comes without places. docs/places.md shows how to write your own list,
+# and places/himalaya.yaml is a full example. Set `places:` in pixeltrace.yaml to use one.
+places: []

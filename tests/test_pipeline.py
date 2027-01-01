@@ -23,7 +23,8 @@ class PipelineAcceptanceTests(unittest.TestCase):
 
     def command(self, name, *args):
         result = subprocess.run(
-            [sys.executable, "-m", "photosakshi", name, "--db", str(self.db), *map(str, args)],
+            [sys.executable, "-m", "pixeltrace", name, "--db", str(self.db), *map(str, args),
+             *(["--places", "places/himalaya.yaml"] if name in ("evidence", "pipeline") else [])],
             cwd=ROOT, capture_output=True, text=True, timeout=90,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -80,12 +81,12 @@ class PipelineAcceptanceTests(unittest.TestCase):
         self.assertEqual(evaluation["set_version"], "fixture-1")
         self.assertEqual(evaluation["wrong_merges"]["count"], 0)
         self.assertEqual(evaluation["scored"], 1)
-        from photosakshi.catalog import access
-        from photosakshi.review import decide, get_group
-        from photosakshi.agents.description.worker import describe
-        from photosakshi.agents.seo.worker import refine
-        from photosakshi.storage.grouping_review import ready_files, rejected_copies
-        from photosakshi.web.duplicates import update_group
+        from pixeltrace.catalog import access
+        from pixeltrace.review import decide, get_group
+        from pixeltrace.agents.description.worker import describe
+        from pixeltrace.agents.seo.worker import refine
+        from pixeltrace.storage.grouping_review import ready_files, rejected_copies
+        from pixeltrace.web.duplicates import update_group
 
         self.assertEqual(self.command("evidence")["groups"], 0)
         self.assertEqual(self.command("label")["suggested"], 0)
@@ -98,7 +99,9 @@ class PipelineAcceptanceTests(unittest.TestCase):
                 decide(db, group_id, {"action": "reject", "version": group["version"]})
             update_group(db, {"group_id": group_id, "signature": group["signature"],
                               "path": "small.jpg", "action": "select_main"})
-            self.assertEqual(ready_files(db), [])
+            # The choice applies at once and matches the next full grouping.
+            self.assertEqual([row["path"] for row in ready_files(db)], ["small.jpg"])
+            chosen = db.execute("SELECT id,signature FROM photo_groups WHERE active").fetchall()
 
         self.assertEqual(self.command("group")["ready_groups"], 1)
         self.assertEqual(self.command("evidence")["groups"], 1)
@@ -106,12 +109,14 @@ class PipelineAcceptanceTests(unittest.TestCase):
 
         with access(self.db) as db, db:
             group_id = db.execute("SELECT id FROM photo_groups WHERE active").fetchone()[0]
+            self.assertEqual(db.execute("SELECT id,signature FROM photo_groups WHERE active").fetchall(), chosen)
             group = get_group(db, group_id)
             self.assertEqual(len(group["members"]), 4)
             self.assertEqual([row["path"] for row in ready_files(db)], ["small.jpg"])
             self.assertEqual({row["main_path"] for row in rejected_copies(db)}, {"small.jpg"})
             self.assertEqual(len(rejected_copies(db)), 3)
-            self.assertEqual({clue["path"] for clue in group["clues"]}, {"small.jpg"})
+            self.assertEqual({clue["path"] for clue in group["clues"]},
+                             {"small.jpg", "ridge.jpg", "exact.jpg", "crop.jpg"})
             with self.assertRaises(ValueError):
                 decide(db, group_id, {"action": "correct", "version": group["version"],
                                       "trek": "kedarkantha", "camera_location": None,
@@ -128,11 +133,63 @@ class PipelineAcceptanceTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM decisions").fetchone()[0], 2)
         self.assertEqual(self.command("export", "--format", "json"), [])
 
+    def test_generated_sizes_need_no_choice_but_lookalike_names_do(self):
+        from pixeltrace.storage.catalog import access
+
+        media = self.root / "photos"
+        media.mkdir()
+        samples = sorted((ROOT / "photos/fixtures").glob("*.jpg"))[:3]
+        with Image.open(samples[0]) as image:
+            full = image.convert("RGB")
+        full.save(media / "ridge.jpg", quality=92)
+        side = min(full.size)
+        left, top = (full.width - side) // 2, (full.height - side) // 2
+        square = full.crop((left, top, left + side, top + side)).resize((150, 150), Image.Resampling.LANCZOS)
+        square.save(media / "ridge-150x150.jpg", quality=82)
+        # The suffix does not match the real dimensions.
+        square.save(media / "ridge-160x160.jpg", quality=82)
+        # A different photo saved under a size-like name.
+        with Image.open(samples[1]) as other:
+            other.convert("RGB").resize((200, 150)).save(media / "ridge-200x150.jpg")
+        # An edited thumbnail.
+        ImageDraw.Draw(square).rectangle((95, 95, 140, 140), fill="#ff00dd")
+        square.resize((140, 140)).save(media / "ridge-140x140.jpg", quality=90)
+
+        self.command("scan", "--media", media)
+        self.command("group")
+        with access(self.db) as db:
+            methods = dict(db.execute("SELECT path,match_method FROM group_members"))
+            groups = dict(db.execute("SELECT path,group_id FROM group_members"))
+            self.assertEqual(methods["ridge-150x150.jpg"], "generated_size")
+            self.assertEqual(groups["ridge-150x150.jpg"], groups["ridge.jpg"])
+            for path in ("ridge-160x160.jpg", "ridge-200x150.jpg", "ridge-140x140.jpg"):
+                self.assertNotEqual(methods[path], "generated_size")
+            self.assertNotEqual(groups["ridge-200x150.jpg"], groups["ridge.jpg"])
+            self.assertNotEqual(groups["ridge-140x140.jpg"], groups["ridge.jpg"])
+
+    def test_older_catalog_releases_resized_copies(self):
+        from pixeltrace.storage.catalog import access
+        from pixeltrace.storage.grouping_review import ready_count
+
+        media = self.root / "photos"
+        media.mkdir()
+        sample = next((ROOT / "photos").rglob("*.jpg"))
+        shutil.copyfile(sample, media / "ridge.jpg")
+        shutil.copyfile(sample, media / "exact.jpg")
+        self.command("scan", "--media", media)
+        self.command("group")
+        with access(self.db) as db:
+            db.execute("DROP VIEW workflow_ready_groups")
+            db.execute("CREATE VIEW workflow_ready_groups AS SELECT * FROM photo_groups WHERE 0")
+            self.assertEqual(ready_count(db), 0)
+        with access(self.db) as db:
+            self.assertEqual(ready_count(db), 1)
+
     def test_identical_pixels_group_and_changed_screenshots_remain_reviewable(self):
-        from photosakshi.storage.catalog import access
-        from photosakshi.storage.library import possible_pairs
-        from photosakshi.storage.review import group_for_path, review_details
-        from photosakshi.storage.similarity_review import save_choice
+        from pixeltrace.storage.catalog import access
+        from pixeltrace.storage.library import possible_pairs
+        from pixeltrace.storage.review import group_for_path, review_details
+        from pixeltrace.storage.similarity_review import save_choice
 
         media = self.root / "photos"
         media.mkdir()
@@ -178,7 +235,7 @@ class PipelineAcceptanceTests(unittest.TestCase):
             self.assertIsNone(db.execute("SELECT selected_path FROM similar_photo_choices").fetchone()[0])
 
     def test_keep_both_prevents_an_indirect_duplicate_merge(self):
-        from photosakshi.agents.grouping.overrides import preserve_separations
+        from pixeltrace.agents.grouping.overrides import preserve_separations
 
         groups = {"main.jpg": [("edge.jpg", "scaled", "perceptual_hash_and_pixels", .99),
                                ("main.jpg", "original", "canonical", 1.0),
@@ -188,7 +245,7 @@ class PipelineAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["edge.jpg"], [("edge.jpg", "original", "canonical", 1.0)])
 
     def test_recompression_does_not_block_copies_or_merge_local_edits(self):
-        from photosakshi.storage.catalog import access
+        from pixeltrace.storage.catalog import access
 
         media = self.root / "photos"
         media.mkdir()
@@ -220,8 +277,8 @@ class PipelineAcceptanceTests(unittest.TestCase):
         with Image.new("RGB", (80, 60), "green") as image:
             image.save(media / "original.jpg", exif=exif)
         self.command("pipeline", "--media", media)
-        from photosakshi.catalog import access
-        from photosakshi.review import apply_review, get_group
+        from pixeltrace.catalog import access
+        from pixeltrace.review import apply_review, get_group
 
         with access(self.db) as db:
             group_id = db.execute("SELECT id FROM photo_groups WHERE active").fetchone()[0]
@@ -240,13 +297,13 @@ class PipelineAcceptanceTests(unittest.TestCase):
             self.assertEqual(image.getexif()[271], "Fixture camera")
 
     def test_review_filters_page_by_group_and_find_member_paths_and_tags(self):
-        from photosakshi.storage.catalog import access
-        from photosakshi.storage.content import save_conditions, save_description, save_seo
-        from photosakshi.storage.library import duplicate_ids, possible_pairs
-        from photosakshi.storage.grouping_review import save_primary
-        from photosakshi.storage.review import group_row
-        from photosakshi.storage.review_tags import save_tags
-        from photosakshi.web.review_filters import filtered_review
+        from pixeltrace.storage.catalog import access
+        from pixeltrace.storage.content import save_conditions, save_description, save_seo
+        from pixeltrace.storage.library import duplicate_ids, possible_pairs
+        from pixeltrace.storage.grouping_review import save_primary
+        from pixeltrace.storage.review import group_row
+        from pixeltrace.storage.review_tags import save_tags
+        from pixeltrace.web.review_filters import filtered_review
 
         media = self.root / "photos"
         media.mkdir()
@@ -289,12 +346,12 @@ class PipelineAcceptanceTests(unittest.TestCase):
             self.assertEqual(matched["total"], 2)
 
     def test_manual_photo_details_survive_model_updates_and_rejection_is_filterable(self):
-        from photosakshi.storage.catalog import access
-        from photosakshi.storage.content import save_description
-        from photosakshi.storage.library import review_totals
-        from photosakshi.web.photo_details import update_details
-        from photosakshi.web.review import apply_review, get_group
-        from photosakshi.web.review_filters import filtered_review
+        from pixeltrace.storage.catalog import access
+        from pixeltrace.storage.content import save_description
+        from pixeltrace.storage.library import review_totals
+        from pixeltrace.web.photo_details import update_details
+        from pixeltrace.web.review import apply_review, get_group
+        from pixeltrace.web.review_filters import filtered_review
 
         media = self.root / "photos"
         media.mkdir()
@@ -337,8 +394,8 @@ class PipelineAcceptanceTests(unittest.TestCase):
         with Image.new("RGB", (80, 60), "green") as image:
             image.save(media / "kedarkantha.jpg")
         self.command("pipeline", "--media", media)
-        from photosakshi.agent import label
-        from photosakshi.catalog import access
+        from pixeltrace.agent import label
+        from pixeltrace.catalog import access
 
         class FakeOllama:
             def models(self):
@@ -388,9 +445,9 @@ class PipelineAcceptanceTests(unittest.TestCase):
         with Image.new("RGB", (80, 60), "green") as image:
             image.save(media / "image.jpg")
         self.command("pipeline", "--media", media)
-        from photosakshi.agent import label
-        from photosakshi.catalog import access
-        from photosakshi.review import get_group
+        from pixeltrace.agent import label
+        from pixeltrace.catalog import access
+        from pixeltrace.review import get_group
 
         class SceneOllama:
             def models(self):
@@ -440,10 +497,10 @@ class PipelineAcceptanceTests(unittest.TestCase):
                             "other.jpg,excluded-trip,true,har-ki-dun\n"
                             "ignored.jpg,unverified-trip,false,har-ki-dun\n")
         self.command("pipeline", "--media", media)
-        from photosakshi.agent import similar_verified
-        from photosakshi.catalog import access, active_groups
-        from photosakshi.evidence import place_map
-        from photosakshi.references import read_references
+        from pixeltrace.agent import similar_verified
+        from pixeltrace.catalog import access, active_groups
+        from pixeltrace.evidence import place_map
+        from pixeltrace.references import read_references
 
         with access(self.db) as db:
             references = read_references(manifest, refs, place_map(db), ["excluded-trip"])

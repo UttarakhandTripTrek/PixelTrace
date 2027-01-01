@@ -1,0 +1,172 @@
+places:
+  - id: kedarkantha
+    name: Kedarkantha
+    type: trek
+    aliases: [Kedarkantha Trek, Kedearkantha, Kedearkantha Trek]
+  - id: juda-ka-talab
+    name: Juda Ka Talab
+    type: lake
+    parent: kedarkantha
+    aliases: [Jadu Ka Talab]
+  - id: sankri
+    name: Sankri
+    type: village
+    parent: kedarkantha
+    aliases: [Sankari]
+  - id: har-ki-dun
+    name: Har Ki Dun
+    type: trek
+    aliases: [Har Ki Dun Trek, Har Ki Dun Valley, Har Ki Doon, Harkidoon, Harkidun]
+  - id: osla
+    name: Osla
+    type: village
+    parent: har-ki-dun
+  - id: supin
+    name: Supin River
+    type: river
+    parent: har-ki-dun
+  - id: black-peak
+    name: Black Peak
+    type: peak
+    aliases: [Kala Nag]
+  - id: valley-of-flowers
+    name: Valley of Flowers
+    type: trek
+    aliases: [Valley of Flower, Valley of Flowrers]
+  - id: kedarnath
+    name: Kedarnath
+    type: trek
+    aliases: [Kedarnath Yatra, Kedar Nath]
+  - id: kedarnath-temple
+    name: Kedarnath Temple
+    type: temple
+    parent: kedarnath
+    aliases: [Kedarnath Dham]
+  - id: tungnath
+    name: Tungnath
+    type: trek
+    aliases: [Tungnath Trek]
+  - id: tungnath-temple
+    name: Tungnath Temple
+    type: temple
+    parent: tungnath
+  - id: bhairav-temple
+    name: Bhairav Temple
+    type: temple
+    parent: kedarnath
+  - id: chopta
+    name: Chopta
+    type: village
+    parent: tungnath
+  - id: brahma-kamal
+    name: Brahma Kamal
+    type: plant
+  - id: blue-poppy
+    name: Blue Poppy
+    type: plant
+  - id: roopkund
+    name: Roopkund
+    type: trek
+    aliases: [Roop Kund, Roopkund Trek]
+  - id: bagwabasa
+    name: Bagwabasa
+    type: camp
+    parent: roopkund
+    aliases: [Bagwasha, Baguabasa]
+  - id: kuari-pass
+    name: Kuari Pass
+    type: trek
+    aliases: [Kuwari Pass, Kuari Pass Treks]
+  - id: pangarchulla
+    name: Pangarchulla Peak
+    type: trek
+    aliases: [Pangarchulla]
+  - id: pindari-glacier
+    name: Pindari Glacier
+    type: trek
+    aliases: [Pindari, Pindari Glaicer, Pindariglaicer, Pindariglaicer1]
+  - id: sunderdhunga
+    name: Sunderdhunga Valley
+    type: trek
+    aliases: [Sundar Dhunga, Sunderdhunga, Sundardhunga, Sundar Duga]
+  - id: panchachuli-base-camp
+    name: Panchachuli Base Camp
+    type: trek
+    aliases: [Panchachuli, Panchchuli, Panchachuli Bace Camp]
+  - id: rupin-pass
+    name: Rupin Pass
+    type: trek
+  - id: bagini-glacier
+    name: Bagini Glacier
+    type: trek
+    aliases: [Bagini, Bagin Glacier]
+  - id: dayara-bugyal
+    name: Dayara Bugyal
+    type: trek
+    aliases: [Dayara]
+  - id: dodital
+    name: Dodital
+    type: trek
+    aliases: [Dodital Lake, Dodi Tal]
+  - id: nag-tibba
+    name: Nag Tibba
+    type: trek
+    aliases: [Nag Tibba Trek]
+  - id: gangotri-gomukh
+    name: Gangotri Gomukh
+    type: trek
+    aliases: [Gangotri, Gomukh, Gaumukh]
+  - id: kalindi-khal
+    name: Kalindi Khal
+    type: trek
+    aliases: [Kalindi Khal Trek]
+  - id: nanda-devi-base-camp
+    name: Nanda Devi Base Camp
+    type: trek
+  - id: nanda-devi
+    name: Nanda Devi
+    type: peak
+  - id: brahmatal
+    name: Brahmatal
+    type: trek
+    aliases: [Brahma Tal, Brahmatal Tal]
+  - id: char-dham-yatra
+    name: Char Dham Yatra
+    type: trek
+    aliases: [Char Dham, Chardham]
+  - id: badrinath
+    name: Badrinath
+    type: temple
+    aliases: [Badri]
+  - id: auli
+    name: Auli
+    type: town
+  - id: joshimath
+    name: Joshimath
+    type: town
+  - id: rishikesh
+    name: Rishikesh
+    type: town
+  - id: haridwar
+    name: Haridwar
+    type: town
+  - id: mussoorie
+    name: Mussoorie
+    type: town
+  - id: nainital
+    name: Nainital
+    type: town
+    aliases: [Naini Lake]
+  - id: tehri-lake
+    name: Tehri Lake
+    type: lake
+  - id: jageshwar
+    name: Jageshwar
+    type: temple
+  - id: jim-corbett
+    name: Jim Corbett National Park
+    type: park
+    aliases: [Jim Corbett, Corbett]
+  - id: leh
+    name: Leh
+    type: town

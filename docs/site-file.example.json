@@ -1,0 +1,31 @@
+{
+  "format": "pixeltrace-site",
+  "version": 1,
+  "site": {"name": "Lakeside Cycling Club", "url": "https://example.org", "connector": "by hand"},
+  "pages": [
+    {
+      "id": "spring-ride",
+      "title": "Spring ride around the lake",
+      "url": "https://example.org/rides/spring",
+      "keywords": ["lake cycling route"],
+      "categories": ["Rides", "Spring"]
+    }
+  ],
+  "photos": [
+    {
+      "id": "481",
+      "file": "2024/05/lake.jpg",
+      "url": "https://example.org/media/2024/05/lake.jpg",
+      "sizes": ["2024/05/lake-300x200.jpg", "2024/05/lake-1024x683.jpg"],
+      "title": "Morning at the lake",
+      "alt_text": "Cyclists on a gravel path beside a still lake",
+      "caption": "First stop of the spring ride",
+      "uploaded": "2024-05-12",
+      "uploaded_for": "spring-ride",
+      "used_on": [{"page": "spring-ride", "nearby_text": "We stopped at the lake for breakfast."}],
+      "camera": {"taken": "2024-05-11 08:20", "model": "Canon 60D", "shutter_speed": 0.005, "aperture": 5.6, "iso": 100},
+      "extra": {"event": "Spring ride 2024", "rights": "Club archive"}
+    },
+    {"url": "https://example.org/media/2024/05/bridge.jpg", "title": "Old bridge"}
+  ]
+}

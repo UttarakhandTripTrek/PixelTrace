@@ -7,10 +7,10 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from photosakshi.agents.description.conditions import inspect_photo
-from photosakshi.agents.inventory import inventory
-from photosakshi.cli import execute
-from photosakshi.storage.catalog import access
+from pixeltrace.agents.description.conditions import inspect_photo
+from pixeltrace.agents.inventory import inventory
+from pixeltrace.cli import execute
+from pixeltrace.storage.catalog import access
 
 
 class DescriptionRecoveryTests(unittest.TestCase):
@@ -28,7 +28,7 @@ class DescriptionRecoveryTests(unittest.TestCase):
             {"content": json.dumps(conditions)},
             {"content": '{"description":"A river passes through a rocky valley."}'},
         ]
-        with patch("photosakshi.agents.description.conditions.load_photo", return_value=Image.new("RGB", (16, 16))):
+        with patch("pixeltrace.agents.description.conditions.load_photo", return_value=Image.new("RGB", (16, 16))):
             outcome = inspect_photo(client, "qwen", Path("."), {}, "Estimate conditions.", "Describe the picture.")
         self.assertEqual(outcome["description"], "A river passes through a rocky valley.")
         self.assertEqual(outcome["confidence"], {"light": 94, "time_of_day": 0, "season": 0})
@@ -44,7 +44,7 @@ class DescriptionRecoveryTests(unittest.TestCase):
             args = Namespace(command="describe", db=catalog, vision_model="qwen",
                              content={}, ollama={}, handoff=None)
             with access(catalog) as labelling_db, patch(
-                "photosakshi.agents.description.worker.describe", return_value={"generated": 0}
+                "pixeltrace.agents.description.worker.describe", return_value={"generated": 0}
             ):
                 self.assertEqual(execute(args), {"generated": 0})
                 self.assertEqual(labelling_db.execute("SELECT step FROM pipeline_runs").fetchone()[0],

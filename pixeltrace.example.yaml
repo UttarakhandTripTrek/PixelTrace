@@ -1,0 +1,29 @@
+# Copy this file to pixeltrace.yaml and change it there. `pixeltrace doctor` checks the result.
+# Paths are relative to this file.
+media: /path/to/your/photos
+db: .pixeltrace/my-catalog.db
+checkpoint: .pixeltrace/my-checkpoints.db
+port: 8766
+
+# What your website knows about the photos. You can also choose this on the Connectors page.
+# site_data: site.json               # see docs/site-file.md
+# wp_export: wordpress.sql           # or a WordPress .sql, .sql.gz or .xml export
+
+# The places that PixelTrace may suggest, see docs/places.md.
+# places: places/himalaya.yaml
+
+# The local AI. `rules` works without it, `agent` needs Ollama with the models below.
+mode: rules
+model: qwen3-vl:4b-instruct
+vision_model: qwen3-vl:4b-instruct
+content:
+  enabled: false                     # true: draft missing alt text and captions
+  seo_model: qwen3-vl:4b
+  seo_prompt_format: qwen-chatml
+
+# Photos with GPS get a place name from OpenStreetMap. Only the rounded position is sent.
+geocoding:
+  enabled: false
+
+# Optional: find photos that look alike. See the README.
+# dino_model: .models/dinov2-small.pt
