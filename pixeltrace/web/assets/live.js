@@ -1,7 +1,7 @@
 const themeButton = document.querySelector("#theme-toggle");
 
 function setTheme(mode) {
-  const light = mode === "light";
+  const light = mode !== "dark";
   document.documentElement.dataset.theme = light ? "light" : "dark";
   document.querySelector('meta[name="theme-color"]').content = light ? "#f2f5f3" : "#101419";
   themeButton.replaceChildren(icon(light ? "moon" : "sun"), document.createTextNode(light ? "Dark mode" : "Light mode"));
@@ -10,7 +10,7 @@ function setTheme(mode) {
 try {
   setTheme(localStorage.getItem("pixeltrace-theme"));
 } catch {
-  setTheme("dark");
+  setTheme("light");
 }
 themeButton.addEventListener("click", () => {
   const mode = document.documentElement.dataset.theme === "light" ? "dark" : "light";
@@ -21,6 +21,9 @@ themeButton.addEventListener("click", () => {
     // The theme still works for the current page if storage is disabled.
   }
 });
+
+// "How it works" in another tab changed the theme.
+addEventListener("storage", event => { if (event.key === "pixeltrace-theme") setTheme(event.newValue); });
 
 const liveFeed = new EventSource("/api/events");
 

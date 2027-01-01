@@ -2,14 +2,16 @@
 
 import argparse
 from pathlib import Path
+import re
 from shutil import copyfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
 def export(output, repository=None):
     assets = Path(__file__).resolve().parents[1] / "pixeltrace" / "web" / "assets"
-    media = ("pipeline.webp", "grouping.webp", "review.webp", "demo.mp4")
-    files = {"index.html": assets / "workflow.html"}
+    media = [f"{name}{theme}.{kind}" for name, kind in (("pipeline", "webp"), ("grouping", "webp"), ("review", "webp"), ("demo", "mp4"))
+             for theme in ("", "-light")]
+    files = {"index.html": assets / "workflow.html", "workflow.js": assets / "workflow.js"}
     files.update({f"product/{name}": assets / "product" / name for name in media})
     for source in files.values():
         if not source.is_file():
@@ -19,10 +21,12 @@ def export(output, repository=None):
     (output / "product").mkdir(exist_ok=True)
     for name, source in files.items():
         copyfile(source, output / name)
+    page = output / "index.html"
+    # Links into the running app would lead nowhere on a website.
+    page.write_text(re.sub(r"<!-- app -->.*?<!-- /app -->", "", page.read_text(encoding="utf-8"), flags=re.S), encoding="utf-8")
     if repository:
         # On the website, the header and the install steps lead to the project on GitHub.
         address = f"https://github.com/{repository}"
-        page = output / "index.html"
         text = page.read_text(encoding="utf-8")
         for mark, replacement in (
                 ("<!-- dashboard-link -->", f'<a class="nav-dashboard" href="{address}">GitHub</a>'),

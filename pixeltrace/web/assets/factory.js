@@ -312,7 +312,9 @@ function updateAgentPanel(status) {
   const title = element("div");
   const model = agentModel(key, status);
   title.append(element("h2", node.name), element("p", `${node.job}${model ? ` · ${model}` : ""}`, "muted"));
-  heading.append(title, element("span", now.text, `panel-count agent-state is-${now.state}`));
+  const help = element("a", "How it works", "agent-help");
+  help.href = `/workflow#agent-${key}`;
+  heading.append(title, help, element("span", now.text, `panel-count agent-state is-${now.state}`));
   const parts = [heading];
   if (now.note) parts.push(element("p", now.note, now.state === "off" ? "muted" : "pipeline-error"));
   if (now.text === "Needs Ollama" || now.text === "AI did not answer") parts.push(tryAi());

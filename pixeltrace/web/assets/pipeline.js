@@ -75,6 +75,7 @@ function applyPipelineStatus(next) {
   updateGuide(next, {initial, runFinished, groupFinished});
   if (viewed === "pipeline" && !detail && changed) renderPipeline();
   updateAgentStrip(next);
+  if (initial && askedPage) openPage(askedPage);
   if (catalogChanged && !detail && !saving) {
     if (["pending", "reviewed", "rejected", "search"].includes(viewed)) refresh();
     if (viewed === "approved") showLibrary(viewed, libraryOffset, true);

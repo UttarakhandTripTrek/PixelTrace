@@ -2,7 +2,7 @@
 
 PixelTrace tidies the photos of a website on your own computer, with local AI models and no paid API. It finds copies and sizes of the same photo, collects what your website and the camera know, drafts missing names, alt text, captions and tags, and lets you approve the result. Your original files stay as they are.
 
-![Live workflow with seven agents](pixeltrace/web/assets/product/pipeline.webp)
+![Live workflow with seven agents](pixeltrace/web/assets/product/pipeline-light.webp)
 
 ## What it does
 

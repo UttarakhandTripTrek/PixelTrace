@@ -127,7 +127,7 @@ def serve(db_path, port, limit, open_browser, checks_path=None, *, watcher=None,
                 return
             if request.path == "/workflow":
                 page = resources.files("pixeltrace.web.assets").joinpath("workflow.html").read_bytes()
-                page = page.replace(b"<!-- dashboard-link -->", b'<a class="nav-dashboard" href="/">Dashboard</a>')
+                page = page.replace(b"<!-- dashboard-link -->", b'<a class="nav-dashboard" href="/">Open PixelTrace</a>')
                 style = page.partition(b"<style>")[2].partition(b"</style>")[0]
                 digest = b64encode(sha256(style).digest()).decode("ascii")
                 self.send(200, page, "text/html; charset=utf-8", style_digest=digest)
@@ -145,10 +145,11 @@ def serve(db_path, port, limit, open_browser, checks_path=None, *, watcher=None,
                       "/factory.js": ("factory.js", "application/javascript"),
                       "/live.js": ("live.js", "application/javascript"),
                       "/connectors.js": ("connectors.js", "application/javascript"),
-                      "/product/pipeline.webp": ("product/pipeline.webp", "image/webp"),
-                      "/product/grouping.webp": ("product/grouping.webp", "image/webp"),
-                      "/product/review.webp": ("product/review.webp", "image/webp"),
-                      "/product/demo.mp4": ("product/demo.mp4", "video/mp4")}
+                      "/workflow.js": ("workflow.js", "application/javascript"),
+                      **{f"/product/{name}{theme}.webp": (f"product/{name}{theme}.webp", "image/webp")
+                         for name in ("pipeline", "grouping", "review") for theme in ("", "-light")},
+                      "/product/demo.mp4": ("product/demo.mp4", "video/mp4"),
+                      "/product/demo-light.mp4": ("product/demo-light.mp4", "video/mp4")}
             if request.path in assets:
                 name, mime = assets[request.path]
                 asset = resources.files("pixeltrace.web.assets").joinpath(*name.split("/")).read_bytes()

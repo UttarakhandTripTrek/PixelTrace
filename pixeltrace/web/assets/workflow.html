@@ -1,13 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="PixelTrace groups duplicate photos, drafts descriptions and SEO locally, and lets you approve what goes into your catalog.">
-  <meta name="theme-color" content="#10151c">
+  <meta name="theme-color" content="#f4f7f5">
   <title>PixelTrace · Local photo review</title>
+  <script src="workflow.js"></script>
   <style>
     :root {
+      color-scheme: light;
+      --background: #f4f7f5;
+      --paper: #ffffff;
+      --surface: #e9f0ec;
+      --ink: #192924;
+      --muted: #485d54;
+      --rule: #cbd8d2;
+      --accent: #466413;
+      --accent-ink: #ffffff;
+      --signal: #4a4fae;
+      --node: #f6f9f7;
+      --node-rule: #93a79d;
+      --entry: #e5efda;
+      --featured: #ecedfb;
+      --wire: #6d8278;
+      --sans: Geist, Inter, system-ui, sans-serif;
+      --mono: "Geist Mono", ui-monospace, monospace;
+      --quick: 120ms cubic-bezier(.2,0,0,1);
+      --panel: 220ms cubic-bezier(.16,1,.3,1);
+    }
+    :root[data-theme="dark"] {
       color-scheme: dark;
       --background: #10151c;
       --paper: #121922;
@@ -18,16 +40,19 @@
       --accent: #d9f58e;
       --accent-ink: #17220d;
       --signal: #a6aaee;
-      --sans: Geist, Inter, system-ui, sans-serif;
-      --mono: "Geist Mono", ui-monospace, monospace;
-      --quick: 120ms cubic-bezier(.2,0,0,1);
-      --panel: 220ms cubic-bezier(.16,1,.3,1);
+      --node: #19232e;
+      --node-rule: #566983;
+      --entry: #213041;
+      --featured: #252b4a;
+      --wire: #8799af;
     }
+    :root[data-theme="dark"] .on-light, :root:not([data-theme="dark"]) .on-dark { display: none; }
+    [hidden] { display: none !important; }
     *, *::before, *::after { box-sizing: border-box; }
     html { scroll-behavior: smooth; scroll-padding-top: 82px; }
     body { margin: 0; background: var(--background); color: var(--ink); font: 16px/1.6 var(--sans); }
     a { color: inherit; text-underline-offset: .22em; }
-    a:focus-visible, summary:focus-visible, video:focus-visible, .diagram-container:focus-visible {
+    a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visible, .diagram-container:focus-visible {
       outline: 2px solid var(--accent); outline-offset: 5px;
     }
     img, video { display: block; max-width: 100%; }
@@ -50,7 +75,17 @@
     nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--muted);
       font-size: .88rem; font-weight: 640; }
     nav a:hover, nav a:focus-visible { color: var(--ink); }
-    nav .nav-dashboard { color: var(--accent); }
+    nav .nav-dashboard { padding: 0 13px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+    nav .nav-dashboard:hover, nav .nav-dashboard:focus-visible { color: var(--accent-ink); }
+    .theme-toggle { min-height: 44px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 8px; background: transparent; color: var(--muted);
+      font: 640 .88rem var(--sans); cursor: pointer; }
+    .theme-toggle:hover { color: var(--ink); background: var(--surface); }
+    .guide-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr)); gap: 12px; }
+    .guide-cards article { display: grid; align-content: start; padding: 16px 18px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
+    .guide-cards article:target { border-color: var(--accent); outline: 2px solid var(--accent); }
+    .guide-cards p { margin-top: .35rem; color: var(--muted); font-size: .93rem; }
+    .guide-title { margin: 30px 0 12px; }
+    .app-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; justify-self: start; color: var(--accent); font-weight: 650; }
     .hero { display: grid; grid-template-columns: minmax(260px, .83fr) minmax(0, 1.17fr);
       align-items: center; gap: clamp(20px, 4vw, 70px); padding: clamp(48px, 7vw, 116px) 0 clamp(48px, 7vw, 100px); }
     h1 { font-size: clamp(3rem, 6vw, 6rem); line-height: 1; letter-spacing: -.057em; word-spacing: .025em; font-weight: 785; text-wrap: balance; }
@@ -86,13 +121,15 @@
     .diagram-container { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
     .diagram-container svg { display: block; width: 100%; min-width: 1000px; height: auto; }
     .workflow-caption { color: var(--muted); margin-top: 10px; font-size: .93rem; }
-    .node { fill: #19232e; stroke: #566983; stroke-width: 1.2; }
-    .entry { fill: #213041; }
-    .featured { fill: #252b4a; stroke: var(--signal); }
+    .node { fill: var(--node); stroke: var(--node-rule); stroke-width: 1.2; }
+    .entry { fill: var(--entry); }
+    .featured { fill: var(--featured); stroke: var(--signal); }
     .label { fill: var(--ink); font: 665 20px var(--sans); }
     .sub { fill: var(--muted); font: 15px var(--sans); }
     .lane, .arrow-label { fill: var(--muted); font: 500 13px var(--mono); letter-spacing: .065em; }
-    .flow { fill: none; stroke: #8799af; stroke-width: 1.8; marker-end: url(#workflow-arrow); }
+    .arrow-head { fill: var(--wire); }
+    .backing { fill: var(--paper); }
+    .flow { fill: none; stroke: var(--wire); stroke-width: 1.8; marker-end: url(#workflow-arrow); }
     .flow-preview { fill: none; stroke: var(--signal); stroke-width: 3; stroke-linecap: round;
       stroke-dasharray: 6 26; marker-end: none; animation: dashFlow 1.6s linear infinite; }
     @keyframes dashFlow { to { stroke-dashoffset: -32; } }
@@ -149,7 +186,8 @@
         PixelTrace
       </a>
       <nav aria-label="On this page">
-        <a href="#demo">Demo</a><a href="#photo-story">Workflow</a><a href="#models-heading">Models</a><a href="#install">Install</a>
+        <a href="#demo">Demo</a><a href="#pages">Pages</a><a href="#photo-story">Workflow</a><a href="#models-heading">Models</a><a href="#install">Install</a>
+        <button type="button" id="theme-toggle" class="theme-toggle" hidden>Dark mode</button>
         <!-- dashboard-link -->
       </nav>
     </div>
@@ -165,7 +203,7 @@
         </div>
       </div>
       <figure class="product-shot">
-        <img src="product/pipeline.webp" width="1280" height="860" alt="Live workflow with seven agents and the steps that wait for you" fetchpriority="high">
+        <img class="on-light" src="product/pipeline-light.webp" width="1280" height="860" alt="Live workflow with seven agents and the steps that wait for you" loading="lazy"><img class="on-dark" src="product/pipeline.webp" width="1280" height="860" alt="Live workflow with seven agents and the steps that wait for you" loading="lazy">
         <figcaption>The live workflow shows what each agent does and what needs you.</figcaption>
       </figure>
     </section>
@@ -174,21 +212,53 @@
       <div class="section-heading">
         <h2 id="demo-heading">See a photo through review</h2>
         <p>Connect website data, approve the main photos, check the text and export. The local AI is switched off in this recording.</p>
-        <a href="product/demo.mp4">Open MP4</a>
+        <a class="on-light" href="product/demo-light.mp4">Open MP4</a><a class="on-dark" href="product/demo.mp4">Open MP4</a>
         <details>
           <summary>Read the walkthrough</summary>
           <ol>
             <li>Live workflow shows the seven agents at work.</li>
             <li>In Connectors, choose what your website knows about the photos.</li>
             <li>In Sort copies, approve one main photo for all its sizes.</li>
-            <li>In Confirm details, check the place and the text. Then export.</li>
+            <li>In Confirm details, check the place, text and tags. Then export.</li>
           </ol>
         </details>
       </div>
-      <video controls playsinline preload="metadata" width="1280" height="720" poster="product/pipeline.webp" aria-label="PixelTrace product demo with on-screen captions">
+      <div>
+      <video class="on-light" controls playsinline preload="none" width="1280" height="720" poster="product/pipeline-light.webp" aria-label="PixelTrace product demo with on-screen captions">
+        <source src="product/demo-light.mp4" type="video/mp4">
+        <p><a href="product/demo-light.mp4">Download the PixelTrace demo</a></p>
+      </video>
+      <video class="on-dark" controls playsinline preload="none" width="1280" height="720" poster="product/pipeline.webp" aria-label="PixelTrace product demo with on-screen captions">
         <source src="product/demo.mp4" type="video/mp4">
         <p><a href="product/demo.mp4">Download the PixelTrace demo</a></p>
       </video>
+      </div>
+    </section>
+
+    <section id="pages" class="section" aria-labelledby="pages-heading">
+      <div class="section-heading">
+        <h2 id="pages-heading">Every page explained</h2>
+        <p>You work through the numbered steps at the top of PixelTrace. The other pages are there when you need them.</p>
+      </div>
+      <div class="guide-cards">
+        <article id="live"><h3>Live workflow</h3><p>The start page. It shows what every agent is doing, where all your files went, and what needs you.</p><!-- app --><a class="app-link" href="/#live">Open Live workflow <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="add"><h3>Add photos</h3><p>Choose a folder, or give the address of one picture. New files start the agents by themselves.</p><!-- app --><a class="app-link" href="/#add">Open Add photos <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="sort"><h3>Sort copies</h3><p>All sizes and copies of a photo become one card. Approve it, reject it, or choose another main photo. Look-alikes wait until you say if they are the same.</p><!-- app --><a class="app-link" href="/#sort">Open Sort copies <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="confirm"><h3>Confirm details</h3><p>Check the place, name, alt text, caption and tags. The local AI drafts what is missing. Nothing is final before you confirm it.</p><!-- app --><a class="app-link" href="/#confirm">Open Confirm details <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="export"><h3>Export</h3><p>Download a spreadsheet or JSON, with one line for each photo or for each size.</p><!-- app --><a class="app-link" href="/#export">Open Export <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="connectors"><h3>Connectors</h3><p>Connect your website, so that its names, texts and pages reach the right photos.</p><!-- app --><a class="app-link" href="/#connectors">Open Connectors <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="search"><h3>Search</h3><p>Find a photo by its description, tags, place, file name or status.</p><!-- app --><a class="app-link" href="/#search">Open Search <span aria-hidden="true">→</span></a><!-- /app --></article>
+      </div>
+      <h3 id="agents" class="guide-title">The seven agents</h3>
+      <div class="guide-cards">
+        <article id="agent-scan"><h3>Inventory</h3><p>Reads files, dates, camera and GPS.</p><!-- app --><a class="app-link" href="/#agent-scan">See its results <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="agent-wordpress"><h3>Website match</h3><p>Finds each photo in your website data.</p><!-- app --><a class="app-link" href="/#agent-wordpress">See its results <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="agent-group"><h3>Grouping</h3><p>Joins all copies and sizes of one photo.</p><!-- app --><a class="app-link" href="/#agent-group">See its results <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="agent-evidence"><h3>Evidence</h3><p>Collects what your website, the file and the camera know.</p><!-- app --><a class="app-link" href="/#agent-evidence">See its results <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="agent-label"><h3>Labelling</h3><p>Decides which place it is, from your own places list.</p><!-- app --><a class="app-link" href="/#agent-label">See its results <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="agent-describe"><h3>Description</h3><p>Looks at each photo and describes the scene.</p><!-- app --><a class="app-link" href="/#agent-describe">See its results <span aria-hidden="true">→</span></a><!-- /app --></article>
+        <article id="agent-seo"><h3>SEO</h3><p>Writes names, alt text, captions and tags.</p><!-- app --><a class="app-link" href="/#agent-seo">See its results <span aria-hidden="true">→</span></a><!-- /app --></article>
+      </div>
     </section>
 
     <section class="section" aria-labelledby="tools-heading">
@@ -197,12 +267,12 @@
       </div>
       <div class="features">
         <article class="feature">
-          <img src="product/grouping.webp" width="1280" height="860" loading="lazy" alt="Sort copies page with a main photo, its details, and the Approve and Reject buttons">
+          <img class="on-light" src="product/grouping-light.webp" width="1280" height="860" loading="lazy" alt="Sort copies page with a main photo, its details, and the Approve and Reject buttons"><img class="on-dark" src="product/grouping.webp" width="1280" height="860" loading="lazy" alt="Sort copies page with a main photo, its details, and the Approve and Reject buttons">
           <div><h3>Group copies and choose a main photo</h3><p>Compare exact copies, resizes, and crops side by side. Identical files and smaller sizes are sorted automatically. Crops and edited copies wait for your choice. Keep both leaves two photos independent, and rejecting a copy records which main photo you chose.</p></div>
         </article>
         <article class="feature">
-          <img src="product/review.webp" width="1280" height="1030" loading="lazy" alt="Confirm details page with the name, alt text and caption of each photo">
-          <div><h3>Review evidence and edit metadata</h3><p>Read the scene and place clues, edit alt text and captions, then approve, correct, or reject. Export approved records as JSON or CSV.</p></div>
+          <img class="on-light" src="product/review-light.webp" width="1280" height="1030" loading="lazy" alt="Confirm details page with the name, alt text, caption and tags of each photo"><img class="on-dark" src="product/review.webp" width="1280" height="1030" loading="lazy" alt="Confirm details page with the name, alt text, caption and tags of each photo">
+          <div><h3>Review evidence and edit metadata</h3><p>Read the scene and place clues, edit the name, alt text, caption and tags, then approve, correct, or reject. Export approved records as JSON or CSV.</p></div>
         </article>
       </div>
       <div class="feature-list">
@@ -225,10 +295,10 @@
           <desc id="workflow-desc">Scan feeds grouping review. Released photos enter archive and visual analysis in parallel. Place results and saved descriptions feed SEO and people review the results.</desc>
           <defs>
             <marker id="workflow-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-              <polygon points="0,0 8,3 0,6" fill="#8799af"/>
+              <polygon points="0,0 8,3 0,6" class="arrow-head"/>
             </marker>
           </defs>
-          <rect width="1280" height="720" fill="#121922"/>
+          <rect class="backing" width="1280" height="720"/>
           <line class="flow" x1="640" y1="96" x2="640" y2="124"/>
           <path class="flow" d="M565 204 V212 Q565 220 557 220 H318 Q310 220 310 228 V260"/>
           <path class="flow" d="M715 204 V220 Q715 228 723 228 H962 Q970 228 970 236 V260"/>
@@ -241,9 +311,9 @@
 
           <text class="lane" x="140" y="245">ARCHIVE ANALYSIS</text>
           <text class="lane" x="800" y="245">VISUAL ANALYSIS</text>
-          <rect x="577" y="392" width="126" height="20" fill="#121922"/>
+          <rect x="577" y="392" width="126" height="20" class="backing"/>
           <text class="arrow-label" x="640" y="406" text-anchor="middle">PLACE RESULTS</text>
-          <rect x="984" y="352" width="132" height="20" fill="#121922"/>
+          <rect x="984" y="352" width="132" height="20" class="backing"/>
           <text class="arrow-label" x="1050" y="366" text-anchor="middle">SAVED SCENE</text>
 
           <rect class="node entry" x="504" y="24" width="272" height="72" rx="6"/>
@@ -285,7 +355,7 @@
         <figcaption class="workflow-caption">SEO uses the saved description and place results. You can start human review once place suggestions are ready. The moving trace illustrates the description handoff. The dashboard shows live activity.</figcaption>
       </figure>
       <div class="workflow-notes">
-        <article><h3>A photo and its blog resize arrive</h3><p>Hash and image checks suggest a copy group. Choose the main photo to release it for evidence and vision analysis. The other copy remains linked to the main photo in Rejected.</p></article>
+        <article><h3>A photo and its blog resize arrive</h3><p>Hash and image checks suggest a copy group. The larger file becomes the main photo, and you approve it in Sort copies. The smaller one stays with it as another size.</p></article>
         <article><h3>A draft is ready to review</h3><p>For a snowy path, the draft might propose <code>hikers-snow-covered-trail.jpg</code> and the alt text “Hikers on a snow-covered mountain trail.” Reviewers can edit both before deciding what to publish.</p></article>
       </div>
     </section>

@@ -15,7 +15,25 @@ let libraryOffset = 0;
 let possibleOffset = 0;
 let libraryRequest = 0;
 
+/* Each page has an address, such as /#sort, and a part in "How it works" with the same name. */
+const pageTabs = {live: pipelineTab, add: addTab, sort: sortTab, confirm: confirmTab, export: exportTab,
+  connectors: document.querySelector("#connectors-tab"), search: searchTab};
+const askedPage = location.hash.slice(1);
+
+function openPage(name) {
+  const agent = name.startsWith("agent-") && agentNodes.find(node => `agent-${node.key}` === name);
+  if (agent) {
+    selectedAgent = agent.key;
+    renderPipeline();
+    home.panel.scrollIntoView({block: "center"});
+  } else if (Object.hasOwn(pageTabs, name)) pageTabs[name].click();
+}
+addEventListener("hashchange", () => openPage(location.hash.slice(1)));
+
 function selectView(view) {
+  const page = view === "pipeline" ? "live" : viewSteps[view] || view;
+  history.replaceState(null, "", `#${page}`);
+  document.querySelector("#workflow-link").href = `/workflow#${page}`;
   if (pipelineState) setTimeout(() => updateAgentStrip(pipelineState));
   if (viewed !== view && message.querySelector(".grouping-status")) message.replaceChildren();
   viewed = view;
